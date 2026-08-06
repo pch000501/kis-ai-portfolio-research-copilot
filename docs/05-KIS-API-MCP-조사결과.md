@@ -163,6 +163,13 @@ KIS Developers 포털에 MCP 소개와 Trading MCP 메뉴가 있고 공식 `kore
 
 설치는 이번 단계에서 수행하지 않았다.
 
+**(2026-08-07 갱신)** 공식 소스(`server.py`, `module/plugin/kis.py`, `Readme.md`, 커밋 `b093e42ba32d1df5f5ddad7a71cb715cbc800832` 기준)를 직접 읽어 두 가지를 추가로 확인했다.
+
+- `module/plugin/kis.py`의 `setup_kis_config()`는 `KIS_APP_KEY`/`KIS_APP_SECRET`(실전)이 없어도 경고 로그만 남기고 `return False`나 `sys.exit` 없이 정상 진행한다. 즉 **모의(`KIS_PAPER_APP_KEY`/`SECRET`/`STOCK`) 값만으로 서버 기동이 가능하며, 실전 인증정보 보유가 코드상 강제되지 않는다.** 이는 프로젝트의 "실전 인증정보 미보유" 원칙과 충돌하지 않을 수 있음을 시사한다.
+- 다만 stdio 방식(Docker 미사용)은 두 가지 잔여 리스크가 있다: (1) `setup_kis_config()`가 저장소 밖 `~/KIS/config/kis_devlp.yaml`(홈 디렉터리)에 설정 파일을 쓴다 — `docs/06`이 요구하는 "저장소 내부 격리" 원칙 밖의 유일한 지점이다. (2) 공식 README가 명시한 "동적 코드 실행: GitHub에서 실시간으로 API 코드를 다운로드하여 실행"은 MCP 서버 자체 커밋을 고정해도 개별 API 호출 시점마다 최신 코드를 새로 받아오는 구조로 보여, `NFR-05`의 버전 고정 요건을 완전히 충족시키기 어렵다.
+- 이 컴퓨터에는 Docker가 설치되어 있지 않아(2026-08-07 확인), 공식 문서가 "가장 안정적"이라고 권장하는 컨테이너 격리 방식을 바로 쓸 수 없다.
+- `DECISIONS.md` D-009에 따라, 위 리스크와 "국내·해외 조회는 이미 직접 Adapter PoC로 검증됨"을 근거로 실제 설치·실행은 보류하기로 결정했다.
+
 ### 6.2 Tool 범위
 
 `server.py`는 `DomesticStockTool`, `OverseasStockTool`, 기타 상품 Tool과 `AuthTool`을 등록한다. README는 국내주식 74개, 해외주식 34개를 포함해 총 166개 API를 명시한다.

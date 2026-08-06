@@ -1,0 +1,48 @@
+# 환경변수와 비밀정보
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*credential*
+
+# 계좌·토큰·로컬 설정 가능 파일
+config/local.*
+secrets/
+
+# 수집 데이터와 운영 로그: 디렉터리의 추적용 파일만 예외 허용
+data/raw/*
+data/normalized/*
+logs/*
+!data/raw/.gitkeep
+!data/normalized/.gitkeep
+!logs/.gitkeep
+
+# 로컬 데이터베이스
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# 의존성·빌드·테스트 산출물
+node_modules/
+.next/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+.venv/
+__pycache__/
+*.pyc
+
+# 도구와 운영체제 파일
+.DS_Store
+*.log
+*.tmp
+*.swp
+.vscode/settings.json
+.idea/

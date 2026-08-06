@@ -1,0 +1,61 @@
+# KIS AI Global Portfolio Research Copilot
+
+한국투자증권(KIS) Open API와 Trading MCP를 활용해 국내·해외 주식 포트폴리오 리서치를 지원하는 AI Research Copilot 프로젝트입니다. **모의투자 전용**이며 자동매매 시스템이 아닙니다.
+
+## 왜 만드는가 / 누가 쓰는가 / 성공 기준
+
+- **목적**: 반복적인 데이터 수집·원화 환산·비중 계산·위험 점검·브리핑 작성을 시스템이 지원하되, 판단과 주문 권한은 항상 사용자에게 남긴다.
+- **사용자**: 자산배분 및 포트폴리오 리서치를 지원하는 신입 RA.
+- **성공 기준**: 리서치 준비시간 단축, 데이터 출처·기준 시각 추적 가능, 승인 없는 주문·실계좌 주문·중복 주문 0건, AI 의견-근거 데이터 연결률 100%.
+
+자세한 내용은 [`docs/00-프로젝트헌장.md`](docs/00-프로젝트헌장.md) 참조.
+
+## 금융 안전 원칙 (요약)
+
+- 실계좌는 사용하지 않는다. 모의투자만 사용한다.
+- AI는 설명만 한다. 판단은 Code / Rule Engine이 수행한다.
+- 모든 주문은 사용자의 명시적 승인 + 실행 직전 재검사를 거친다.
+- AI 단독 주문, 완전자동매매를 금지한다.
+- 인증정보, 토큰, 전체 계좌번호는 코드·문서·로그·프롬프트에 기록하지 않는다.
+- 누락 데이터를 0으로 처리하지 않는다.
+
+전체 원칙은 [`PM_GUIDE.md`](PM_GUIDE.md), 저장소 작업 규칙은 [`AGENTS.md`](AGENTS.md) 참조.
+
+## 현재 상태
+
+문서화 및 조회 전용 PoC(P0) 단계입니다. 애플리케이션 코드(`src/*`)는 아직 없습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)와 [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md) 16장(P0 실행 결과)을 참고하세요.
+
+## 문서 구조
+
+| 문서 | 내용 |
+|---|---|
+| [`PM_GUIDE.md`](PM_GUIDE.md) | 프로젝트 운영 매뉴얼 (최상위 원칙, 우선순위 1순위) |
+| [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) | 참여자용 빠른 요약 |
+| [`AGENTS.md`](AGENTS.md) | 저장소 작업 지침 |
+| [`DECISIONS.md`](DECISIONS.md) | 주요 의사결정 이력 |
+| [`docs/00-프로젝트헌장.md`](docs/00-프로젝트헌장.md) | 목적·범위·성공 지표 |
+| [`docs/01-요구사항정의서.md`](docs/01-요구사항정의서.md) | 기능/비기능 요구사항, Acceptance Criteria |
+| [`docs/02-사용자시나리오.md`](docs/02-사용자시나리오.md) | 사용자 시나리오(US-01~US-05) |
+| [`docs/03-AS-IS-TO-BE.md`](docs/03-AS-IS-TO-BE.md) | 업무 전환 정의 |
+| [`docs/04-KIS-API-MCP-조사계획.md`](docs/04-KIS-API-MCP-조사계획.md) | 공식 API·MCP 조사 계획 |
+| [`docs/05-KIS-API-MCP-조사결과.md`](docs/05-KIS-API-MCP-조사결과.md) | 공식 API·MCP 조사 결과 + PoC 검증 반영 |
+| [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md) | 조회 전용 PoC 계획 및 실행 결과 |
+
+## 저장소 구조
+
+```
+src/            애플리케이션 코드 (아직 비어 있음, 기술스택 미확정)
+tests/          단위/통합/E2E 테스트 (아직 비어 있음)
+scripts/poc/    PoC 전용 스크립트 (애플리케이션 코드 아님, src/에 편입하지 않음)
+data/           수집·정규화 데이터 (git에는 커밋되지 않음)
+logs/           운영 로그 (git에는 커밋되지 않음)
+docs/           프로젝트 문서
+```
+
+## 조회 전용 PoC 실행
+
+모의투자 인증정보가 로컬 `.env`(git-ignored)에 설정되어 있어야 합니다. 값은 절대 커밋하거나 공유하지 않습니다. 자세한 안전장치는 [`scripts/poc/README.md`](scripts/poc/README.md) 참조.
+
+```bash
+scripts/poc/.venv/bin/python scripts/poc/kis_poc.py [국내종목코드] [해외거래소코드] [해외계좌거래소코드] [해외종목코드]
+```

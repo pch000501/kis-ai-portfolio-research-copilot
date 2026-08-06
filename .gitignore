@@ -39,6 +39,10 @@ test-results/
 __pycache__/
 *.pyc
 
+# 외부 MCP 소스 벤더 클론 (NFR-05: 격리 실행, 저장소에 편입하지 않음)
+scripts/mcp_poc/open-trading-api/
+scripts/mcp_poc/.mcp_token
+
 # 도구와 운영체제 파일
 .DS_Store
 *.log

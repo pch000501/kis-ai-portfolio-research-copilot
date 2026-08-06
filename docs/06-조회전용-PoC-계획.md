@@ -2,8 +2,8 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 상태 | P0 실행 완료, P1·MCP PoC 대기 |
-| 버전 | 0.3 |
+| 문서 상태 | P0 및 MCP 읽기전용 PoC 실행 완료, P1 대기 |
+| 버전 | 0.4 |
 | 기준일 | 2026-08-07 |
 | 관련 결정 | `DECISIONS.md` D-004, D-005, D-006, D-008 |
 
@@ -133,7 +133,7 @@ P0가 모두 통과한 이후에만 P1을 진행한다. 매수·매도 등 주�
 - [x] 모의투자 App Key/App Secret/계좌 발급 및 `.env` 등록 진행 — **완료 (2026-08-07, 사용자가 직접 발급·등록)**
 - [x] P0 조회 PoC(국내/해외 잔고·현재가·일봉, 환율) 실제 호출 시작 — **완료 (2026-08-07). 결과는 16장 참조**
 - [ ] P1 조회 PoC(주문 가능 금액, 휴장·시장 상태) 실제 호출 시작 — 대기
-- [ ] Trading MCP 읽기 전용 PoC 환경 구성 및 실제 호출 시작 — **보류 (`DECISIONS.md` D-009, 2026-08-07).** 소스 검토 결과 Docker 미설치·stdio 잔여 리스크(홈 디렉터리 설정 파일 쓰기, 호출별 실시간 외부 코드 실행)를 확인했고, 국내·해외 조회는 이미 직접 Adapter PoC로 검증됐으므로 사용자가 보류를 선택함
+- [x] Trading MCP 읽기 전용 PoC 환경 구성 및 실제 호출 시작 — **완료 (`DECISIONS.md` D-010, 2026-08-07).** Docker 설치 후 D-009 재검토 조건 충족, Docker+SSE 방식으로 재개해 성공. 결과는 17장 참조
 
 ## 15. 다음 단계
 
@@ -172,3 +172,35 @@ P0가 모두 통과한 이후에만 P1을 진행한다. 매수·매도 등 주�
 - [x] 모든 출력에서 인증정보·접근토큰 원문·전체 계좌번호 미노출 (마스킹 확인)
 - [x] 각 실행 종료 시 발급 토큰 폐기(HTTP 200) 확인
 - [x] 매수·매도 등 주문 관련 엔드포인트 호출 0건
+
+## 17. Trading MCP 읽기 전용 PoC 결과 (2026-08-07)
+
+`DECISIONS.md` D-009(보류) → D-010(재개, Docker 설치 후) 경과. 실행 스크립트/클라이언트: `scripts/mcp_poc/`(git-ignored 벤더 클론·venv 제외, 스크립트만 커밋 대상).
+
+### 실행 환경
+
+- 소스: 공식 저장소 `koreainvestment/open-trading-api`, 커밋 `b093e42ba32d1df5f5ddad7a71cb715cbc800832`에 고정(`git sparse-checkout`으로 `MCP/Kis Trading MCP`만 격리 클론)
+- Docker 이미지: `kis-trade-mcp:b093e42` (커밋 해시로 태깅, `latest` 미사용)
+- 컨테이너: `127.0.0.1:3000`에만 바인딩, `MCP_ACCESS_TOKEN`은 실행마다 새로 생성해 로컬 파일(`.mcp_token`, git-ignored)에만 저장
+- 자격증명: `KIS_PAPER_APP_KEY`/`KIS_PAPER_APP_SECRET`/`KIS_PAPER_STOCK`(모의)만 전달. `KIS_APP_KEY`/`KIS_APP_SECRET`(실전)은 전달하지 않음
+- 클라이언트: 공식 Python `mcp` SDK(SSE transport)로 Tool 목록 조회 및 호출 1건 수행
+
+### 결과
+
+| 확인 항목 | 결과 |
+|---|---|
+| 컨테이너 기동 | 성공. 로그에서 "실제 거래: ❌ / 모의 거래: ✅"로 자체 확인 가능, 실전 키 관련 값은 로그에 출력되지 않음 |
+| 설정 파일 위치 | 컨테이너 내부 `/root/KIS/config/kis_devlp.yaml`에 생성됨 — **호스트 홈 디렉터리(`~/KIS/config/`)는 전혀 건드리지 않음.** D-009에서 우려했던 stdio 모드의 "저장소 밖 홈 디렉터리 오염" 리스크가 Docker 격리로 해소됨을 실증 |
+| 등록 Tool 수 | **8개** (`domestic_stock`, `domestic_futureoption`, `domestic_bond`, `overseas_stock`, `overseas_futureoption`, `elw`, `etfetn`, `auth`) — 166개 API는 각 Tool 내부의 `api_type` 파라미터로 선택하는 구조. `docs/05` 6.2의 "범용 게이트웨이 계층" 해석이 실증으로 확인됨 |
+| 안전 관련 설계 (신규 발견) | `env_dv`(실전모의구분) 파라미터의 **기본값이 `'demo'`(모의)**임. 계좌번호(`cano`/`acnt_prdt_cd`)는 서버가 자동 주입하며 "호출자가 제공하면 안 됨"이라고 Tool 설명에 명시 — 클라이언트가 계좌를 지정할 수 없어 서버 측 설정(모의 전용)이 그대로 강제됨 |
+| 읽기 전용 호출 테스트 | `domestic_stock({"api_type":"inquire_price","params":{"env_dv":"demo","fid_cond_mrkt_div_code":"J","fid_input_iscd":"005930"}})` 성공. 응답 데이터가 `scripts/poc/kis_poc.py`(직접 Adapter)로 조회한 것과 동일(삼성전자 현재가 230500원 등) — 동일한 모의 계좌 경로로 실제 KIS API까지 도달했음을 교차 검증함 |
+| 동적 코드 실행 관찰 | 응답 메타데이터에 `temp_dir`, `venv_used: true`, `cleanup_success: true` 확인 — 호출마다 임시 디렉터리에서 코드를 실행하고 정리하는 구조가 실제로 동작함을 확인 |
+| 실행 시간 | 0.69초 (Tool 호출 1건 기준) |
+| 종료 처리 | 컨테이너 `stop`/`rm` 완료. 로컬 벤더 클론(`open-trading-api/`), `.venv`, `.mcp_token`은 `.gitignore` 처리되어 커밋 대상에서 제외됨 |
+
+### 핵심 결론
+
+1. **D-009에서 우려했던 리스크 중 "홈 디렉터리 오염"은 Docker 격리로 완전히 해소됨.** 남은 잔여 리스크는 "호출마다 GitHub에서 코드를 새로 받아 실행"하는 구조 자체인데, 이는 컨테이너 격리와는 별개로 여전히 유효하다 — 다만 컨테이너가 호스트와 분리되어 있어 그 영향 범위는 컨테이너 내부로 한정된다.
+2. MCP는 8개의 범용 Tool이 166개 API를 `api_type`으로 라우팅하는 구조이며, 계좌 지정을 클라이언트가 할 수 없어 서버 설정(모의 전용)이 구조적으로 강제된다는 점은 우리 프로젝트의 "모의투자만 허용" 원칙과 상성이 좋다.
+3. 다만 이 PoC는 여전히 **주문 관련 `api_type`(`order_cash`, `order_rvsecncl` 등)을 호출하지 않았다.** `DECISIONS.md` D-003(MCP 주문 Tool MVP 제외)은 그대로 유지한다.
+4. 국내·해외 조회 자체는 이미 직접 Adapter PoC(`scripts/poc/`)로 충분히 검증되어 있으므로, MCP를 실제 운영 아키텍처에 채택할지는 이번 PoC 결과와 별개로 후속 아키텍처 설계 단계에서 다시 판단한다.

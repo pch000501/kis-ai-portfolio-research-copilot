@@ -2,8 +2,8 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 상태 | 검토 필요 (P0 항목은 PoC로 검증 완료, 나머지는 정적 조사 유지) |
-| 버전 | 0.10 |
+| 문서 상태 | 검토 필요 (P0 및 MCP 읽기전용 PoC는 실행 검증 완료, 나머지는 정적 조사 유지) |
+| 버전 | 0.11 |
 | 기준일 | 2026-08-07 |
 | 검증 수준 | 공식 자료 정적 조사 + `docs/06` P0 실제 호출 결과 반영 (2026-08-07) |
 
@@ -167,8 +167,17 @@ KIS Developers 포털에 MCP 소개와 Trading MCP 메뉴가 있고 공식 `kore
 
 - `module/plugin/kis.py`의 `setup_kis_config()`는 `KIS_APP_KEY`/`KIS_APP_SECRET`(실전)이 없어도 경고 로그만 남기고 `return False`나 `sys.exit` 없이 정상 진행한다. 즉 **모의(`KIS_PAPER_APP_KEY`/`SECRET`/`STOCK`) 값만으로 서버 기동이 가능하며, 실전 인증정보 보유가 코드상 강제되지 않는다.** 이는 프로젝트의 "실전 인증정보 미보유" 원칙과 충돌하지 않을 수 있음을 시사한다.
 - 다만 stdio 방식(Docker 미사용)은 두 가지 잔여 리스크가 있다: (1) `setup_kis_config()`가 저장소 밖 `~/KIS/config/kis_devlp.yaml`(홈 디렉터리)에 설정 파일을 쓴다 — `docs/06`이 요구하는 "저장소 내부 격리" 원칙 밖의 유일한 지점이다. (2) 공식 README가 명시한 "동적 코드 실행: GitHub에서 실시간으로 API 코드를 다운로드하여 실행"은 MCP 서버 자체 커밋을 고정해도 개별 API 호출 시점마다 최신 코드를 새로 받아오는 구조로 보여, `NFR-05`의 버전 고정 요건을 완전히 충족시키기 어렵다.
-- 이 컴퓨터에는 Docker가 설치되어 있지 않아(2026-08-07 확인), 공식 문서가 "가장 안정적"이라고 권장하는 컨테이너 격리 방식을 바로 쓸 수 없다.
-- `DECISIONS.md` D-009에 따라, 위 리스크와 "국내·해외 조회는 이미 직접 Adapter PoC로 검증됨"을 근거로 실제 설치·실행은 보류하기로 결정했다.
+- 최초 확인 시점(2026-08-07)에는 이 컴퓨터에 Docker가 설치되어 있지 않아 공식 권장 방식을 바로 쓸 수 없었고(`DECISIONS.md` D-009), 이후 사용자가 Docker를 설치해 같은 날 재개했다(`DECISIONS.md` D-010).
+
+**(2026-08-07 갱신, D-010 — Docker 설치 후 읽기 전용 PoC 실행 완료)** 커밋 `b093e42`에 고정한 소스로 이미지를 빌드(`kis-trade-mcp:b093e42`)하고, 모의 자격증명만으로 `127.0.0.1:3000`에 컨테이너를 실행해 다음을 확인했다.
+
+- **등록된 Tool은 8개**(`domestic_stock`, `domestic_futureoption`, `domestic_bond`, `overseas_stock`, `overseas_futureoption`, `elw`, `etfetn`, `auth`)뿐이며, README가 밝힌 166개 API는 각 Tool의 `api_type` 파라미터로 선택하는 구조다. 6.2절의 "범용 게이트웨이 계층" 해석이 실제 Tool 목록 조회로 확인됐다.
+- Tool 설명에 `env_dv`(실전모의구분) 파라미터의 **기본값이 `'demo'`(모의)**라고 명시되어 있고, 계좌번호(`cano`/`acnt_prdt_cd`)는 서버가 자동 주입하므로 **호출자가 계좌를 지정할 수 없다.** 서버 측에 실전 키를 설정하지 않으면 구조적으로 모의투자만 가능하다.
+- Docker 컨테이너 내부 설정 파일 경로는 `/root/KIS/config/kis_devlp.yaml`(컨테이너 내부)로, 호스트의 `~/KIS/config/`는 전혀 건드리지 않았다. D-009가 우려한 "저장소 밖 홈 디렉터리 오염" 리스크는 **Docker 격리로 해소됨을 실증**했다.
+- 읽기 전용 Tool 1건(`domestic_stock` / `inquire_price`, 삼성전자)을 실제로 호출해 성공했고, 응답이 `scripts/poc/kis_poc.py`(직접 Adapter)로 조회한 결과와 일치함을 확인했다. 응답 메타데이터로 호출마다 임시 디렉터리에서 코드를 실행하고 정리하는 동작(`temp_dir`, `venv_used`, `cleanup_success`)도 확인했다 — "호출마다 GitHub에서 코드를 새로 받아 실행"하는 잔여 리스크 자체는 남아 있으나, 컨테이너 격리로 영향 범위가 제한된다.
+- 주문 관련 `api_type`(`order_cash`, `order_rvsecncl` 등)은 호출하지 않았다. `DECISIONS.md` D-003(MCP 주문 Tool MVP 제외)은 그대로 유지한다.
+
+상세 실행 로그와 표는 `docs/06-조회전용-PoC-계획.md` 17장 참조.
 
 ### 6.2 Tool 범위
 

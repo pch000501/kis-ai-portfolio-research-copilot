@@ -143,12 +143,14 @@ export interface RecordOrderInput {
   eventId: string;
   correlationId: string;
   occurredAt: string;
+  /** "OrderProposal"(생성/승인/거절) 또는 "OrderExecution"(제출 이후, 아직 미구현). */
+  relatedEntityType: string;
   relatedEntityId: string;
   summary: string;
   relatedVersions?: Readonly<Record<string, string>>;
 }
 
-/** Submitted 이후 실제 주문 제출은 아직 미구현이라(docs/07 §8) 이 헬퍼는 향후 연결 지점이다. */
+/** 주문안 생성부터 (향후) 실제 제출까지 주문 생애주기 전반을 기록하는 헬퍼(docs/08 §7.2 eventType=ORDER). */
 export function recordOrder(input: RecordOrderInput): AuditEvent {
   return createAuditEvent({
     eventId: input.eventId,
@@ -156,7 +158,7 @@ export function recordOrder(input: RecordOrderInput): AuditEvent {
     eventType: "ORDER",
     actor: "SYSTEM",
     occurredAt: input.occurredAt,
-    relatedEntityType: "OrderExecution",
+    relatedEntityType: input.relatedEntityType,
     relatedEntityId: input.relatedEntityId,
     relatedVersions: input.relatedVersions,
     summary: input.summary,

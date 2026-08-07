@@ -173,7 +173,7 @@ export default async function Home() {
       <p style={{ color: "#666" }}>
         한국투자증권 모의투자 기반 Morning Brief (US-01). 설계 문서는{" "}
         <a href="https://github.com/pch000501/kis-ai-portfolio-research-copilot/tree/main/docs">docs/</a>
-        에서 확인할 수 있습니다.
+        에서 확인할 수 있습니다. <Link href="/order-review">리밸런싱 후보 검토 →</Link>
       </p>
 
       {errorMessage ? (

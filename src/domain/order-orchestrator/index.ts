@@ -15,3 +15,5 @@ export { evaluatePreflight } from "./preflight";
 export type { PreflightInputs } from "./preflight";
 export { createProposal, reviseProposal } from "./propose";
 export type { CreateProposalInput, ReviseProposalInput, ReviseProposalResult } from "./propose";
+export { sizeOrder } from "./size-order";
+export type { SizedOrder, SizeOrderInput } from "./size-order";

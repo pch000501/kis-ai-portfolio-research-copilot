@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**(제안→승인→재검사까지), **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief**와 **감사 로그 열람 화면**을 실제 UI/API로 종단간 연결했습니다 — `GET /api/morning-brief`가 KIS 모의 API 조회부터 포트폴리오 계산·Rule Engine 평가·AI 브리핑 생성·감사 로그 기록까지 실제로 수행하고, 홈 화면(`/`)이 그 결과를 렌더링합니다. `/audit-log?correlationId=`에서 해당 흐름의 이벤트를 시간순으로 확인할 수 있습니다(모두 dev 서버로 실제 계좌 데이터로 확인 완료). 실제 주문 제출(Submitted 이후)은 모의 주문 TR_ID 미확정 + 별도 승인 필요(P2)로, 실제 LLM 연동은 AI 모델이 아직 미확정이라, US-02/US-03(후보 검토·주문 승인) UI는 주문 규모 산정 정책이 아직 미확정이라 각각 아직 연결하지 않았습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
+문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**, **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief**, **US-02/US-03 리밸런싱 후보 검토·주문 승인**, **감사 로그 열람 화면**을 실제 UI/API로 종단간 연결했습니다. `/`(Morning Brief), `/order-review`(후보 평가 → 주문안 생성 → 승인/거절), `/audit-log?correlationId=`(흐름 재구성)가 실제 KIS 모의 API·저장소로 동작합니다(모두 dev 서버로 실제 계좌 데이터로 확인 완료). 주문 규모 산정 정책은 "비중 편차 전량 리밸런싱"으로 가설 확정했지만(`size-order.ts`, HYPOTHESIS), **최대낙폭 계산 정책(FR-03)이 미확정이라 실제로는 주문안 생성까지 도달하지 못합니다** — Rule Engine의 5개 규칙 중 MDD 규칙이 항상 `INSUFFICIENT_DATA`를 반환하기 때문이며, 이는 버그가 아니라 정직한 현재 상태입니다(승인/거절 로직 자체는 단위 테스트로 검증 완료). 실제 주문 제출(Submitted 이후)은 모의 주문 TR_ID 미확정 + 별도 승인 필요(P2)로, 실제 LLM 연동은 AI 모델이 아직 미확정이라 각각 아직 연결하지 않았습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -47,18 +47,21 @@
 ## 저장소 구조
 
 ```
-src/app/                  Next.js App Router 엔트리 (page.tsx: Morning Brief, audit-log/: 감사 로그 열람, api/: 라우트 핸들러)
+src/app/                  Next.js App Router 엔트리 (/: Morning Brief, /order-review: 후보 검토·승인, /audit-log: 감사 로그, api/: 라우트 핸들러)
 src/services/kis-gateway/ KIS Adapter Gateway 1차 구현 (Environment Guard·Rate Limiter·정규화, 보유종목 조회 포함)
+src/services/portfolio-state/ Gateway 조회 + PortfolioSnapshot 계산 공통화 (Morning Brief·후보 검토가 공유)
 src/services/morning-brief/ Morning Brief 오케스트레이션 (Gateway+Portfolio+Rule Engine+AI Copilot+Audit Log 연결)
+src/services/order-review/ 후보 검토 오케스트레이션 (시세 조회+사이징+Rule Engine 재평가+주문안 생성)
+src/services/order-orchestrator/ 주문안 인메모리 저장소 + 승인/거절 처리 (durable storage는 별도 결정 필요, NFR-02)
 src/services/audit-log/   Audit Log 인메모리 저장소 (durable storage는 별도 결정 필요, NFR-02)
 src/domain/portfolio/     Portfolio/FX 계산 1차 구현 (순수 함수, FR-02/FR-03)
 src/domain/rule-engine/   Rule Engine 1차 구현 (순수 함수, FR-04, 가설 규칙 5종 + 집계)
-src/domain/order-orchestrator/ Order Orchestrator 1차 구현 (순수 함수, FR-07/08/14, Proposed→Approved→Preflight)
+src/domain/order-orchestrator/ Order Orchestrator 1차 구현 (순수 함수, FR-07/08/14, 사이징 정책 포함, Submitted 이전까지)
 src/domain/ai-copilot/    AI Copilot 1차 구현 (FR-06, 결정론적 템플릿 생성기 + 근거 검증, 실제 LLM 미연결)
 src/domain/audit-log/     Audit Log 순수 함수 1차 구현 (FR-09, 이벤트 생성·민감정보 탐지·흐름 재구성)
 src/types/                Domain 타입 (kis-domain.ts, portfolio.ts, rule-engine.ts, order.ts, ai-briefing.ts, audit.ts — docs/08 기반)
 src/lib/                  공통 유틸리티 (아직 비어 있음)
-tests/unit/               도메인/규칙/주문/AI Copilot/Audit Log/Morning Brief 단위 테스트 (vitest)
+tests/unit/               도메인/규칙/주문/AI Copilot/Audit Log/Morning Brief/후보검토 단위 테스트 (vitest)
 scripts/poc/    PoC 전용 스크립트 (애플리케이션 코드 아님, src/에 편입하지 않음)
 data/           수집·정규화 데이터 (git에는 커밋되지 않음)
 logs/           운영 로그 (git에는 커밋되지 않음)

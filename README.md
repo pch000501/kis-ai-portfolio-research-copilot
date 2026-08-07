@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, **KIS Adapter Gateway 1차 구현**(국내·해외 시세/일봉/잔고/매수가능/환율 조회, 실제 모의 API로 검증 완료)까지 진행했습니다. Rule Engine·AI Copilot·Order Orchestrator·Audit Log는 아직 구현 전입니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
+문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, **KIS Adapter Gateway**와 **Portfolio/FX 계산**을 1차 구현했습니다(실제 모의 API + 단위 테스트로 검증 완료). Rule Engine·AI Copilot·Order Orchestrator·Audit Log는 아직 구현 전입니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -49,10 +49,10 @@
 ```
 src/app/                  Next.js App Router 엔트리
 src/services/kis-gateway/ KIS Adapter Gateway 1차 구현 (Environment Guard·Rate Limiter·정규화)
-src/types/kis-domain.ts   Gateway가 반환하는 Domain 타입 (docs/08 기반)
-src/domain/               Portfolio/FX 계산 등 순수 도메인 로직 (아직 비어 있음)
+src/domain/portfolio/     Portfolio/FX 계산 1차 구현 (순수 함수, FR-02/FR-03)
+src/types/                Domain 타입 (kis-domain.ts, portfolio.ts — docs/08 기반)
 src/lib/                  공통 유틸리티 (아직 비어 있음)
-tests/          단위/통합/E2E 테스트 (아직 비어 있음)
+tests/unit/               도메인 계산 단위 테스트 (vitest)
 scripts/poc/    PoC 전용 스크립트 (애플리케이션 코드 아님, src/에 편입하지 않음)
 data/           수집·정규화 데이터 (git에는 커밋되지 않음)
 logs/           운영 로그 (git에는 커밋되지 않음)
@@ -68,6 +68,7 @@ npm install
 npm run dev       # http://localhost:3000
 npm run typecheck # tsc --noEmit
 npm run lint
+npm run test      # vitest (도메인 계산 단위 테스트)
 npm run build
 ```
 

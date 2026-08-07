@@ -9,6 +9,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { calculatePortfolioSnapshot } from "../src/domain/portfolio/calculate-snapshot";
 import { KisGateway } from "../src/services/kis-gateway";
 
 /** tsx는 Next.js처럼 .env를 자동 로드하지 않으므로 최소 로더를 직접 둔다(새 의존성 추가 없이). */
@@ -27,7 +28,8 @@ function loadDotEnv(path: string): void {
 async function main() {
   loadDotEnv(resolve(__dirname, "../.env"));
 
-  console.log("[국내 잔고]", await KisGateway.getDomesticCashBalance());
+  const domesticCash = await KisGateway.getDomesticCashBalance();
+  console.log("[국내 잔고]", domesticCash);
   console.log("[국내 현재가]", await KisGateway.getDomesticPrice("005930"));
   console.log("[국내 매수가능]", await KisGateway.getDomesticBuyable("005930"));
   const domesticBars = await KisGateway.getDomesticDailyBars("005930");
@@ -35,8 +37,19 @@ async function main() {
   console.log("[해외 현재가]", await KisGateway.getOverseasPrice("US_NASDAQ", "AAPL"));
   const overseasBars = await KisGateway.getOverseasDailyBars("US_NASDAQ", "AAPL");
   console.log("[해외 일봉] 건수:", overseasBars.length, "최신:", overseasBars[0]);
-  console.log("[해외 잔고]", await KisGateway.getOverseasCashBalance("US_NASDAQ"));
-  console.log("[환율 후보]", await KisGateway.getFxRates());
+  const overseasCash = await KisGateway.getOverseasCashBalance("US_NASDAQ");
+  console.log("[해외 잔고]", overseasCash);
+  const fxRates = await KisGateway.getFxRates();
+  console.log("[환율 후보]", fxRates);
+
+  // 실제 계좌는 보유 종목이 없어 positions는 빈 배열로 전달한다(계좌 상태 그대로 반영).
+  const snapshot = calculatePortfolioSnapshot({
+    domesticPositions: [],
+    overseasPositions: [],
+    cashBalances: [domesticCash, overseasCash],
+    fxRates,
+  });
+  console.log("[포트폴리오 스냅샷]", snapshot);
 
   await KisGateway.shutdown();
   console.log("[완료] 토큰 폐기됨");

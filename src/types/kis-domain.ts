@@ -78,6 +78,8 @@ export interface Position {
   accountProductCode: string;
   internalMarket: string;
   symbol: string;
+  /** 원통화. KRW 환산은 Domain 계산 레이어의 책임이다(docs/07 §3 Portfolio/FX Domain). */
+  currency: string;
   positionQuantity: number | null;
   averagePrice: number | null;
   nativeMarketValue: number | null;

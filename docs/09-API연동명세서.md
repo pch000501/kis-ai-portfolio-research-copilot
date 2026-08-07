@@ -2,10 +2,10 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 상태 | 초안 (검토 대기) |
-| 버전 | 0.1 |
+| 문서 상태 | 초안 (검토 대기), P0·P1 PoC 반영 완료 |
+| 버전 | 0.2 |
 | 기준일 | 2026-08-08 |
-| 관련 문서 | `docs/05-KIS-API-MCP-조사결과.md`, `docs/06-조회전용-PoC-계획.md` 16~17장, `docs/07` 6장(Gateway), `docs/08`(데이터 모델) |
+| 관련 문서 | `docs/05-KIS-API-MCP-조사결과.md`, `docs/06-조회전용-PoC-계획.md` 16~18장, `docs/07` 6장(Gateway), `docs/08`(데이터 모델) |
 
 > 이 문서는 `docs/05`(공식 조사)와 `docs/06`(실제 PoC 검증)의 결과를 KIS Adapter Gateway 구현에 바로 쓸 수 있는 형태로 정리한 것이다. `상태` 열의 `CONFIRMED (PoC)`는 실제 모의 호출로 검증됐다는 뜻이고, 나머지는 공식 문서 조사만 된 상태다.
 
@@ -62,11 +62,11 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 | 주식잔고조회 (`FR-01`) | `VTTC8434R` | `GET /uapi/domestic-stock/v1/trading/inquire-balance` | `CANO, ACNT_PRDT_CD, INQR_DVSN=02, UNPR_DVSN=01, ...` | `output1[]→Position`, `output2[]→CashBalance` | `CONFIRMED (PoC)` |
 | 주식현재가 시세 (`FR-01`) | `FHKST01010100` | `GET /uapi/domestic-stock/v1/quotations/inquire-price` | `FID_COND_MRKT_DIV_CODE=J, FID_INPUT_ISCD` | `output→MarketQuote` (기준시각 필드 없음 — `retrievedAt` 클라이언트 스탬핑 필수) | `CONFIRMED (PoC)` |
 | 국내주식기간별시세(일봉) (`FR-01`) | `FHKST03010100` | `GET /uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice` | `FID_COND_MRKT_DIV_CODE=J, FID_INPUT_ISCD, FID_INPUT_DATE_1/2, FID_PERIOD_DIV_CODE=D` | `output2[]→DailyBar` (필드: `stck_bsop_date, stck_clpr/oprc/hgpr/lwpr, acml_vol`) | `CONFIRMED (PoC)` |
-| 매수가능조회 | `DOCUMENTED (모의 TR_ID 재확인 필요)` | `/uapi/domestic-stock/v1/trading/inquire-psbl-order` | — | `CashBalance.withdrawableAmount` 등 | `DOCUMENTED` (P1 PoC 대상) |
-| 매도가능수량조회 | `DOCUMENTED` | `/uapi/domestic-stock/v1/trading/inquire-psbl-sell` | — | `Position.sellableQuantity` | `DOCUMENTED` (P1 PoC 대상) |
+| 매수가능조회 (`FR-08`) | `VTTC8908R` | `GET /uapi/domestic-stock/v1/trading/inquire-psbl-order` | `CANO, ACNT_PRDT_CD, PDNO, ORD_UNPR, ORD_DVSN=01(시장가), CMA_EVLU_AMT_ICLD_YN=N, OVRS_ICLD_YN=N` | `output→CashBalance.withdrawableAmount`(`ord_psbl_cash`), 최대매수수량(`max_buy_qty`) | `CONFIRMED (PoC)` |
+| 매도가능수량조회 | `TTTC8408R` (실전 전용 확인) | `/uapi/domestic-stock/v1/trading/inquire-psbl-sell` | — | `Position.sellableQuantity` | **`NOT_SUPPORTED` (모의, PoC로 확인)** — 응답 `EGW02006 "모의투자 TR 이 아닙니다"`. 공식 샘플에 모의용 `TR_ID` 분기 자체가 없음. 모의에서는 잔고조회(`VTTC8434R`) 응답의 보유수량으로 대체 추정 필요 |
 | 주식주문(현금) | `DOCUMENTED (모의 TR_ID 공식 샘플 확인 필요)` | `/uapi/domestic-stock/v1/trading/order-cash` | — | `OrderExecution` | `DOCUMENTED`, MVP 운영 경로 설계는 완료(`docs/07` 8장), 실제 호출은 별도 승인 필요(P2) |
 | 주식주문(정정취소) | `SAMPLE_ONLY` | `/uapi/domestic-stock/v1/trading/order-rvsecncl` | — | `OrderExecution` 상태 갱신 | `SAMPLE_ONLY`, P2 대상 |
-| 국내휴장일조회 | `POC_REQUIRED` | `chk_holiday` 계열 | — | 시장 상태 판단 보조 | `DOCUMENTED` (P1 PoC 대상) |
+| 국내휴장일조회 | `CTCA0903R` (실전 전용 확인) | `GET /uapi/domestic-stock/v1/quotations/chk-holiday` | `BASS_DT(YYYYMMDD), CTX_AREA_FK, CTX_AREA_NK` | 시장 상태 판단 보조 | **`NOT_SUPPORTED` (모의, PoC로 확인)** — `EGW02006 "모의투자 TR 이 아닙니다"`. **공식 문서가 "원장서비스 연관, 1일 1회 호출 권장"이라 명시**하므로 실전에서도 호출 빈도를 엄격히 제한해야 함. 모의 환경의 시장 상태 판단은 대안 필요(6장) |
 
 > 국내 잔고 특이사항(`docs/05` 4장): 당일 전량매도 후 수량 0이 D-2까지 표시될 수 있음 → `docs/08` `Position.positionNote`로 보완. 실전 50건/모의 20건 이후 연속조회 필요(페이지네이션, `CTX_AREA_FK100/NK100`).
 
@@ -80,11 +80,11 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 | 종목_지수_환율기간별시세(일봉) (`FR-01`) | `FHKST03030100` (공통) | `GET /uapi/overseas-price/v1/quotations/inquire-daily-chartprice` | `FID_COND_MRKT_DIV_CODE=N, FID_INPUT_ISCD(순수 티커, 예 "AAPL" — rsym 형식 아님), FID_INPUT_DATE_1/2, FID_PERIOD_DIV_CODE=D` | `output2[]→DailyBar` | `CONFIRMED (PoC)`, **단 다우30/나스닥100/S&P500 구성종목만 지원**(공식 예제 주석, `docs/05` 4장). 벗어나는 종목은 별도 API(해외주식기간별시세, 미조사) 필요 |
 | 해외주식 잔고조회 (`FR-01`) | `VTTS3012R` | `GET /uapi/overseas-stock/v1/trading/inquire-balance` | `CANO, ACNT_PRDT_CD, OVRS_EXCG_CD(=tradingExchangeCode, 예 NASD), TR_CRCY_CD` | `output1[]→Position`, `output2→CashBalance(외화)` | `CONFIRMED (PoC)` (빈 잔고 케이스만 검증, 실보유 케이스는 P1/운영 단계 재확인) |
 | 해외주식 체결기준현재잔고 (환율 후보 출처) | `VTRP6504R` | `GET /uapi/overseas-stock/v1/trading/inquire-present-balance` | `CANO, ACNT_PRDT_CD, WCRC_FRCR_DVSN_CD, NATN_CD=000, TR_MKET_CD=00, INQR_DVSN_CD=00` | `output2[].frst_bltn_exrt → FxRate.rate` (통화별, `docs/08` 3.4 `HYPOTHESIS`) | `CONFIRMED (PoC)` |
-| 해외주식 매수가능금액조회 | `VTTS3007R` | `inquire_psamount` 계열 | — | `CashBalance.withdrawableAmount`(외화) | `DOCUMENTED` (P1 PoC 대상) |
+| 해외주식 매수가능금액조회 (`FR-08`) | `VTTS3007R` | `GET /uapi/overseas-stock/v1/trading/inquire-psamount` | `CANO, ACNT_PRDT_CD, OVRS_EXCG_CD(=tradingExchangeCode), OVRS_ORD_UNPR, ITEM_CD` | `output→CashBalance.withdrawableAmount`(`ord_psbl_frcr_amt`), **`output.exrt`(환율) 추가 확인 — `FxRate` 3번째 후보 출처, `VTRP6504R`의 `frst_bltn_exrt`와 동일 수준(1418.80) 교차 검증됨** | `CONFIRMED (PoC)` |
 | 해외주식 주문 | `V`로 시작(모의, 실전 TR_ID 선두 치환) | `order` 계열 | — | `OrderExecution` | `DOCUMENTED`, P2 대상 |
 | 해외주식 정정취소 | `VTTT1004U` | `order_rvsecncl` 계열 | — | `OrderExecution` 상태 갱신 | `DOCUMENTED`, P2 대상 |
 | 해외주식 미체결/체결내역 | `SAMPLE_ONLY` (모의 세부 `TR_ID` 재확인) | `inquire_nccs` / `inquire_ccnl` | — | `OrderExecution` 조회 | `SAMPLE_ONLY`, P1/P2 대상 |
-| 해외 휴장일조회 | `DOCUMENTED` | `countries_holiday` | — | 시장 상태 판단 보조 | `DOCUMENTED`, P1 PoC 대상 |
+| 해외 휴장일조회 | `CTOS5011R` (실전 전용 확인) | `GET /uapi/overseas-stock/v1/quotations/countries-holiday` | `TRAD_DT(YYYYMMDD), CTX_AREA_NK, CTX_AREA_FK` | 시장 상태 판단 보조 | **`NOT_SUPPORTED` (모의, PoC로 확인)** — `EGW02006 "모의투자 TR 이 아닙니다"`. 국내와 동일하게 모의 환경 대안 필요 |
 
 > 시장 코드 이중성 실증(`docs/06` 16장): 시세는 `EXCD=NAS`, 계좌/잔고는 `OVRS_EXCG_CD=NASD` — 동일 거래소라도 API 목적에 따라 코드가 다르다. `MarketMapping`(`docs/08` 3.1)이 이 매핑을 전담한다.
 
@@ -113,6 +113,12 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 - [ ] 4장의 해외 일봉 API는 다우30/나스닥100/S&P500 외 종목에 사용하지 않는다(별도 API 조사 전까지).
 - [ ] Rate Limit 1.2초 기본 간격을 지키고, 초과 응답을 무한 재시도하지 않는다.
 - [ ] `rt_cd≠0` 응답은 `dataStatus`로 명시적으로 표현하고 0으로 대체하지 않는다.
+- [ ] 휴장일조회(국내·해외)와 매도가능수량조회(국내)는 모의 도메인에서 호출하지 않는다 — PoC로 `NOT_SUPPORTED` 확인됨(`EGW02006`). 대체 로직(6.1절) 필요.
+
+### 6.1 모의투자 미지원 API에 대한 대안 (P1 PoC로 확인된 공백)
+
+- **매도가능수량**: 잔고조회(`VTTC8434R`) 응답의 보유 종목 정보로 대체 추정한다 (별도 API 호출 불필요/불가).
+- **휴장·시장 상태**: REST 휴장일조회가 모의에서 전부 미지원이므로, ①클라이언트 측 캘린더 로직(공휴일 테이블), ②`docs/05` 4장이 언급한 WebSocket 장운영정보, ③가격 조회 API의 오류/특이 응답 코드 관찰 중 하나를 후속 결정으로 선택해야 한다. 이 문서는 대안을 확정하지 않는다.
 
 ---
 
@@ -127,13 +133,15 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 
 ## 8. 미확정 사항
 
-- `DOCUMENTED`/`SAMPLE_ONLY` 상태로 남은 API(매수가능, 매도가능, 정정취소, 체결·미체결, 휴장 등)의 모의 `TR_ID` 세부 확정 — P1 PoC 대상
+- `DOCUMENTED`/`SAMPLE_ONLY` 상태로 남은 API(정정취소, 체결·미체결)의 모의 `TR_ID` 세부 확정 — 필요 시 추가 PoC
 - 국내·해외 주문 API의 정확한 모의 `TR_ID`와 요청 파라미터 — P2(주문 PoC) 대상, 별도 승인 필요
 - 다우30/나스닥100/S&P500 외 해외 종목의 일봉 조회 API
 - 정확한 Rate Limit 수치
+- 모의 환경 시장 상태(휴장) 판단 대안 (6.1절, 3가지 후보 중 미선택)
 
 ## 9. 다음 단계
 
-1. P1 PoC(주문 가능 금액, 휴장·시장 상태, 미체결) 진행 여부 결정
-2. 기술 스택 결정 후 Gateway 구현 착수
-3. P2(주문 PoC)는 6장 체크리스트와 `docs/07` 8장 상태 머신 구현 이후, 별도 승인을 거쳐 진행
+1. ~~P1 PoC(주문 가능 금액, 휴장·시장 상태)~~ — 완료(2026-08-08). 결과는 3~4장, 6.1절 참조
+2. 기술 스택 결정 후 Gateway 구현 착수 (`DECISIONS.md` D-011, Next.js + TypeScript로 확정됨)
+3. 시장 상태 판단 대안(6.1절) 결정
+4. P2(주문 PoC)는 6장 체크리스트와 `docs/07` 8장 상태 머신 구현 이후, 별도 승인을 거쳐 진행

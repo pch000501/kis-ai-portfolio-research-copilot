@@ -2,8 +2,8 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 상태 | 검토 필요 (P0 및 MCP 읽기전용 PoC는 실행 검증 완료, 나머지는 정적 조사 유지) |
-| 버전 | 0.11 |
+| 문서 상태 | 검토 필요 (P0·P1·MCP 읽기전용 PoC는 실행 검증 완료, 나머지는 정적 조사 유지) |
+| 버전 | 0.12 |
 | 기준일 | 2026-08-07 |
 | 검증 수준 | 공식 자료 정적 조사 + `docs/06` P0 실제 호출 결과 반영 (2026-08-07) |
 
@@ -84,13 +84,13 @@ MVP 핵심 경로는 KIS Open API를 직접 감싸는 읽기 전용 Adapter부�
 | 일봉 | `inquire_daily_itemchartprice` | `/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice` | `real`·`demo` 모두 `FHKST03010100` | `CONFIRMED` |
 | 거래량 | 현재가·일봉 필드, `inquire_daily_trade_volume` | 공식 샘플 존재 | 응답 필드 PoC 필요 | `DOCUMENTED` |
 | 잔고 | `inquire_balance` | `/uapi/domestic-stock/v1/trading/inquire-balance` | 모의 `VTTC8434R` | `CONFIRMED` |
-| 주문 가능 | `inquire_psbl_order` | 공식 샘플·포털의 매수가능조회 | 환경별 명세 재확인 | `DOCUMENTED` |
-| 매도 가능 | `inquire_psbl_sell` | 공식 샘플·포털 | 환경별 명세 재확인 | `DOCUMENTED` |
+| 주문 가능 | `inquire_psbl_order` | 공식 샘플·포털의 매수가능조회 | 모의 `VTTC8908R`, 2026-08-08 PoC 성공(`docs/06` 18장) | `CONFIRMED` |
+| 매도 가능 | `inquire_psbl_sell` | 공식 샘플·포털 | 공식 샘플에 모의 `TR_ID` 분기 없음. 2026-08-08 PoC에서 실전 `TR_ID`(`TTTC8408R`)로 호출 시 `EGW02006 "모의투자 TR 이 아닙니다"` 응답 확인 | `NOT_SUPPORTED` (모의) |
 | 매수·매도 | `order_cash` 계열 | 포털의 주식주문(현금) | 모의 `TR_ID` 공식 샘플 확인 필요 | `DOCUMENTED` |
 | 정정·취소 | `order_rvsecncl` | `/uapi/domestic-stock/v1/trading/order-rvsecncl` | 모의 분기 존재 여부 PoC 전 재확인 | `SAMPLE_ONLY` |
 | 체결 | `inquire_daily_ccld` | 주식일별주문체결조회 | 모의지원 세부 재확인 | `DOCUMENTED` |
 | 미체결 | `inquire_psbl_rvsecncl` | 주식정정취소가능주문조회 | 미체결 대용 가능성 PoC 필요 | `DOCUMENTED` |
-| 휴장 | `chk_holiday` | 공식 샘플 존재 | 주문 가능 시간 판단 충분성 미확정 | `POC_REQUIRED` |
+| 휴장 | `chk_holiday` | 공식 샘플 존재 | 2026-08-08 PoC에서 `EGW02006 "모의투자 TR 이 아닙니다"` 확인 — **모의투자 도메인 자체가 미지원.** 공식 문서는 "원장서비스 연관, 1일 1회 호출 권장"이라고도 명시(`docs/06` 18장) | `NOT_SUPPORTED` (모의) |
 | 장 운영 상태 | WebSocket 장운영정보 | KRX·통합·NXT 항목 존재 | REST-only MVP 대안 필요 | `DOCUMENTED` |
 
 ### 국내주식 제약
@@ -108,14 +108,14 @@ MVP 핵심 경로는 KIS Open API를 직접 감싸는 읽기 전용 Adapter부�
 | 일봉 | `inquire_daily_chartprice` | `/uapi/overseas-price/v1/quotations/inquire-daily-chartprice` | 공통 `FHKST03030100`, 모의 실제 호출 성공(2026-08-07). **단, 공식 예제 주석 기준 다우30/나스닥100/S&P500 구성종목만 지원, 그 외 종목은 별도 API(해외주식기간별시세) 필요** | `CONFIRMED` (종목 범위 조건부) |
 | 거래량 | 현재가·일봉 응답 및 거래량 순위 API | 공식 샘플 존재 | 핵심 필드 PoC 필요 | `DOCUMENTED` |
 | 잔고 | `inquire_balance` | `/uapi/overseas-stock/v1/trading/inquire-balance` | 모의 `VTTS3012R` | `CONFIRMED` |
-| 주문 가능 | `inquire_psamount` | 해외주식 매수가능금액조회 | 모의 `VTTS3007R` | `CONFIRMED` |
+| 주문 가능 | `inquire_psamount` | 해외주식 매수가능금액조회 | 모의 `VTTS3007R`, 2026-08-08 PoC 성공. **응답의 `exrt` 필드(환율)가 `VTRP6504R`의 `frst_bltn_exrt`와 동일 값(1418.80)으로 교차 검증됨** (`docs/06` 18장, `docs/08` 3.4) | `CONFIRMED` |
 | 매수·매도 | `order` | 해외주식 주문 | 모의 시 실전 `TR_ID`의 선두를 `V`로 전환 | `CONFIRMED` |
 | 정정·취소 | `order_rvsecncl` | 해외주식 정정취소주문 | 모의 `VTTT1004U` | `CONFIRMED` |
 | 미체결 | `inquire_nccs` | 해외주식 미체결내역 | 모의 세부 `TR_ID` 재확인 | `SAMPLE_ONLY` |
 | 체결 | `inquire_ccnl` | 해외주식 주문체결내역 | 모의 세부 `TR_ID` 재확인 | `SAMPLE_ONLY` |
 | 결제기준 잔고 | `inquire_paymt_stdr_balance` | 공식 샘플 존재 | Morning Brief 필요성 검토 | `DOCUMENTED` |
 | 현재 잔고 | `inquire_present_balance` | 공식 샘플 존재 | 모의 `TR_ID VTRP6504R` 실제 호출 성공(2026-08-07). 통화별 환율 필드(`frst_bltn_exrt`) 확인 — 5.2절 참조 | `CONFIRMED` |
-| 휴장 | `countries_holiday` | 공식 샘플 존재 | 거래소별 범위 PoC 필요 | `DOCUMENTED` |
+| 휴장 | `countries_holiday` | 공식 샘플 존재 | 2026-08-08 PoC에서 `EGW02006` 확인 — 국내와 동일하게 **모의투자 도메인 미지원** (`docs/06` 18장) | `NOT_SUPPORTED` (모의) |
 
 ### 5.1 시장 코드
 

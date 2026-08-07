@@ -1,0 +1,209 @@
+/**
+ * KIS Adapter Gateway 공개 API (docs/07 §3, §6).
+ * 이 모듈이 KIS Open API와 통신하는 유일한 경로다 — AI/Rule Engine/Orchestrator는
+ * 이 함수들의 반환값(Domain 타입)만 받고 원본 응답을 직접 보지 않는다.
+ */
+import { callKis, KisApiError } from "./client";
+import { loadKisEnv, splitAccount } from "./env";
+import { getMarketMapping } from "./market-mapping";
+import {
+  normalizeDomesticBuyable,
+  normalizeDomesticCashBalance,
+  normalizeDomesticDailyBars,
+  normalizeDomesticPrice,
+  normalizeFxRates,
+  normalizeOverseasBuyable,
+  normalizeOverseasCashBalance,
+  normalizeOverseasDailyBars,
+  normalizeOverseasPrice,
+} from "./normalize";
+import {
+  DomesticBalanceRawSchema,
+  DomesticBuyableRawSchema,
+  DomesticDailyChartRawSchema,
+  DomesticPriceRawSchema,
+  OverseasBalanceRawSchema,
+  OverseasBuyableRawSchema,
+  OverseasDailyChartRawSchema,
+  OverseasPriceRawSchema,
+  PresentBalanceRawSchema,
+} from "./schemas";
+import { revokeAccessToken } from "./token-manager";
+
+export { KisApiError };
+export type { KisEnv } from "./env";
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export const KisGateway = {
+  async getDomesticPrice(symbol: string) {
+    const raw = await callKis(
+      "FHKST01010100",
+      "/uapi/domestic-stock/v1/quotations/inquire-price",
+      { FID_COND_MRKT_DIV_CODE: "J", FID_INPUT_ISCD: symbol },
+      DomesticPriceRawSchema,
+    );
+    return normalizeDomesticPrice(raw, "KR_EQUITY", symbol, nowIso());
+  },
+
+  async getDomesticDailyBars(symbol: string, lookbackDays = 30) {
+    const today = new Date();
+    const start = new Date(today.getTime() - lookbackDays * 86_400_000);
+    const fmt = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+    const raw = await callKis(
+      "FHKST03010100",
+      "/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice",
+      {
+        FID_COND_MRKT_DIV_CODE: "J",
+        FID_INPUT_ISCD: symbol,
+        FID_INPUT_DATE_1: fmt(start),
+        FID_INPUT_DATE_2: fmt(today),
+        FID_PERIOD_DIV_CODE: "D",
+        FID_ORG_ADJ_PRC: "1",
+      },
+      DomesticDailyChartRawSchema,
+    );
+    return normalizeDomesticDailyBars(raw, "KR_EQUITY", symbol, nowIso());
+  },
+
+  async getDomesticCashBalance() {
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKis(
+      "VTTC8434R",
+      "/uapi/domestic-stock/v1/trading/inquire-balance",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        AFHR_FLPR_YN: "N",
+        OFL_YN: "",
+        INQR_DVSN: "02",
+        UNPR_DVSN: "01",
+        FUND_STTL_ICLD_YN: "N",
+        FNCG_AMT_AUTO_RDPT_YN: "N",
+        PRCS_DVSN: "01",
+        CTX_AREA_FK100: "",
+        CTX_AREA_NK100: "",
+      },
+      DomesticBalanceRawSchema,
+    );
+    return normalizeDomesticCashBalance(raw, account, account.acntPrdtCd, nowIso());
+  },
+
+  async getDomesticBuyable(symbol: string) {
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKis(
+      "VTTC8908R",
+      "/uapi/domestic-stock/v1/trading/inquire-psbl-order",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        PDNO: symbol,
+        ORD_UNPR: "0",
+        ORD_DVSN: "01",
+        CMA_EVLU_AMT_ICLD_YN: "N",
+        OVRS_ICLD_YN: "N",
+      },
+      DomesticBuyableRawSchema,
+    );
+    return normalizeDomesticBuyable(raw, symbol, nowIso());
+  },
+
+  async getOverseasPrice(internalMarket: string, symbol: string) {
+    const mapping = getMarketMapping(internalMarket);
+    const raw = await callKis(
+      "HHDFS00000300",
+      "/uapi/overseas-price/v1/quotations/price",
+      { AUTH: "", EXCD: mapping.quoteExchangeCode, SYMB: symbol },
+      OverseasPriceRawSchema,
+    );
+    return normalizeOverseasPrice(raw, internalMarket, symbol, mapping.currency, nowIso());
+  },
+
+  async getOverseasDailyBars(internalMarket: string, symbol: string, lookbackDays = 30) {
+    const today = new Date();
+    const start = new Date(today.getTime() - lookbackDays * 86_400_000);
+    const fmt = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
+    const raw = await callKis(
+      "FHKST03030100",
+      "/uapi/overseas-price/v1/quotations/inquire-daily-chartprice",
+      {
+        FID_COND_MRKT_DIV_CODE: "N",
+        FID_INPUT_ISCD: symbol, // 순수 티커. rsym(D+거래소+종목) 형식이 아님 — docs/09 §4 실증 참고
+        FID_INPUT_DATE_1: fmt(start),
+        FID_INPUT_DATE_2: fmt(today),
+        FID_PERIOD_DIV_CODE: "D",
+      },
+      OverseasDailyChartRawSchema,
+    );
+    return normalizeOverseasDailyBars(raw, internalMarket, symbol, nowIso());
+  },
+
+  async getOverseasBuyable(internalMarket: string, symbol: string, orderUnitPrice: string) {
+    const mapping = getMarketMapping(internalMarket);
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKis(
+      "VTTS3007R",
+      "/uapi/overseas-stock/v1/trading/inquire-psamount",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        OVRS_EXCG_CD: mapping.tradingExchangeCode,
+        OVRS_ORD_UNPR: orderUnitPrice,
+        ITEM_CD: symbol,
+      },
+      OverseasBuyableRawSchema,
+    );
+    return normalizeOverseasBuyable(raw, internalMarket, symbol, mapping.currency, nowIso());
+  },
+
+  async getOverseasCashBalance(internalMarket: string) {
+    const mapping = getMarketMapping(internalMarket);
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKis(
+      "VTTS3012R",
+      "/uapi/overseas-stock/v1/trading/inquire-balance",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        OVRS_EXCG_CD: mapping.tradingExchangeCode,
+        TR_CRCY_CD: mapping.currency,
+        CTX_AREA_FK200: "",
+        CTX_AREA_NK200: "",
+      },
+      OverseasBalanceRawSchema,
+    );
+    return normalizeOverseasCashBalance(raw, account, account.acntPrdtCd, mapping.currency, nowIso());
+  },
+
+  /** 환율 후보 조회. docs/08 §3.4에 따라 status는 항상 HYPOTHESIS로 반환된다. */
+  async getFxRates() {
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKis(
+      "VTRP6504R",
+      "/uapi/overseas-stock/v1/trading/inquire-present-balance",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        WCRC_FRCR_DVSN_CD: "02",
+        NATN_CD: "000",
+        TR_MKET_CD: "00",
+        INQR_DVSN_CD: "00",
+      },
+      PresentBalanceRawSchema,
+    );
+    return normalizeFxRates(raw, nowIso());
+  },
+
+  /** PoC 세션 종료 시 토큰을 폐기한다. 장시간 실행되는 서버 프로세스에서는 호출하지 않아도 된다. */
+  async shutdown() {
+    const env = loadKisEnv();
+    await revokeAccessToken(env);
+  },
+};

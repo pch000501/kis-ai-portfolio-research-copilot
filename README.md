@@ -41,6 +41,8 @@
 | [`docs/05-KIS-API-MCP-조사결과.md`](docs/05-KIS-API-MCP-조사결과.md) | 공식 API·MCP 조사 결과 + PoC 검증 반영 |
 | [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md) | 조회 전용 PoC 계획 및 실행 결과 (KIS API 직접 호출 + Trading MCP) |
 | [`docs/07-시스템아키텍처설계서.md`](docs/07-시스템아키텍처설계서.md) | 컴포넌트 구조, 데이터 흐름, 주문 상태 머신, 아키텍처 리스크 |
+| [`docs/08-데이터모델정의서.md`](docs/08-데이터모델정의서.md) | 핵심 엔터티·필드 정의, ERD |
+| [`docs/09-API연동명세서.md`](docs/09-API연동명세서.md) | KIS TR_ID·엔드포인트별 상세 명세, Gateway 구현 체크리스트 |
 
 ## 저장소 구조
 

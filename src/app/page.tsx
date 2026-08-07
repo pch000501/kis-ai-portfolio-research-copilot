@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import type { MorningBriefResult } from "@/services/morning-brief";
 import type { AIBriefing, BriefingSection } from "@/types/ai-briefing";
@@ -189,6 +190,11 @@ export default async function Home() {
             <PortfolioSnapshotView snapshot={result.snapshot} />
             <CandidatesView candidates={result.candidateEvaluations} />
             <AiBriefingView briefing={result.briefing} />
+            <p style={{ marginTop: "1.5rem", fontSize: "0.85rem" }}>
+              <Link href={`/audit-log?correlationId=${encodeURIComponent(result.correlationId)}`}>
+                이 조회의 감사 기록 보기 →
+              </Link>
+            </p>
           </>
         )
       )}

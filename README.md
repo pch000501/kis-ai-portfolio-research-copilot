@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**(제안→승인→재검사까지), **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief를 실제 UI/API로 종단간 연결**했습니다 — `GET /api/morning-brief`가 KIS 모의 API 조회부터 포트폴리오 계산·Rule Engine 평가·AI 브리핑 생성·감사 로그 기록까지 실제로 수행하고, 홈 화면(`/`)이 그 결과를 렌더링합니다(dev 서버로 실제 계좌 데이터를 확인 완료). 실제 주문 제출(Submitted 이후)은 모의 주문 TR_ID 미확정 + 별도 승인 필요(P2)로, 실제 LLM 연동은 AI 모델이 아직 미확정이라, 감사 로그 영속 저장소는 보존기간·접근통제 미확정(NFR-02)이라 각각 아직 연결하지 않았습니다. 나머지 사용자 시나리오(US-02~US-05)의 UI/API도 아직 없습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
+문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**(제안→승인→재검사까지), **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief**와 **감사 로그 열람 화면**을 실제 UI/API로 종단간 연결했습니다 — `GET /api/morning-brief`가 KIS 모의 API 조회부터 포트폴리오 계산·Rule Engine 평가·AI 브리핑 생성·감사 로그 기록까지 실제로 수행하고, 홈 화면(`/`)이 그 결과를 렌더링합니다. `/audit-log?correlationId=`에서 해당 흐름의 이벤트를 시간순으로 확인할 수 있습니다(모두 dev 서버로 실제 계좌 데이터로 확인 완료). 실제 주문 제출(Submitted 이후)은 모의 주문 TR_ID 미확정 + 별도 승인 필요(P2)로, 실제 LLM 연동은 AI 모델이 아직 미확정이라, US-02/US-03(후보 검토·주문 승인) UI는 주문 규모 산정 정책이 아직 미확정이라 각각 아직 연결하지 않았습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -47,7 +47,7 @@
 ## 저장소 구조
 
 ```
-src/app/                  Next.js App Router 엔트리 (page.tsx: Morning Brief 화면, api/morning-brief: 라우트 핸들러)
+src/app/                  Next.js App Router 엔트리 (page.tsx: Morning Brief, audit-log/: 감사 로그 열람, api/: 라우트 핸들러)
 src/services/kis-gateway/ KIS Adapter Gateway 1차 구현 (Environment Guard·Rate Limiter·정규화, 보유종목 조회 포함)
 src/services/morning-brief/ Morning Brief 오케스트레이션 (Gateway+Portfolio+Rule Engine+AI Copilot+Audit Log 연결)
 src/services/audit-log/   Audit Log 인메모리 저장소 (durable storage는 별도 결정 필요, NFR-02)

@@ -10,11 +10,13 @@ import {
   normalizeDomesticBuyable,
   normalizeDomesticCashBalance,
   normalizeDomesticDailyBars,
+  normalizeDomesticPositions,
   normalizeDomesticPrice,
   normalizeFxRates,
   normalizeOverseasBuyable,
   normalizeOverseasCashBalance,
   normalizeOverseasDailyBars,
+  normalizeOverseasPositions,
   normalizeOverseasPrice,
 } from "./normalize";
 import {
@@ -90,6 +92,31 @@ export const KisGateway = {
       DomesticBalanceRawSchema,
     );
     return normalizeDomesticCashBalance(raw, account, account.acntPrdtCd, nowIso());
+  },
+
+  /** 잔고조회(VTTC8434R)의 output1(보유종목)만 필요할 때. 실보유 데이터로 검증되지 않은 매핑이다(normalize.ts 참고). */
+  async getDomesticPositions() {
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKis(
+      "VTTC8434R",
+      "/uapi/domestic-stock/v1/trading/inquire-balance",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        AFHR_FLPR_YN: "N",
+        OFL_YN: "",
+        INQR_DVSN: "02",
+        UNPR_DVSN: "01",
+        FUND_STTL_ICLD_YN: "N",
+        FNCG_AMT_AUTO_RDPT_YN: "N",
+        PRCS_DVSN: "01",
+        CTX_AREA_FK100: "",
+        CTX_AREA_NK100: "",
+      },
+      DomesticBalanceRawSchema,
+    );
+    return normalizeDomesticPositions(raw, account, account.acntPrdtCd, nowIso());
   },
 
   async getDomesticBuyable(symbol: string) {
@@ -179,6 +206,27 @@ export const KisGateway = {
       OverseasBalanceRawSchema,
     );
     return normalizeOverseasCashBalance(raw, account, account.acntPrdtCd, mapping.currency, nowIso());
+  },
+
+  /** 잔고조회(VTTS3012R)의 output1(보유종목)만 필요할 때. nativeMarketValue는 항상 MISSING(normalize.ts 참고). */
+  async getOverseasPositions(internalMarket: string) {
+    const mapping = getMarketMapping(internalMarket);
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKis(
+      "VTTS3012R",
+      "/uapi/overseas-stock/v1/trading/inquire-balance",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        OVRS_EXCG_CD: mapping.tradingExchangeCode,
+        TR_CRCY_CD: mapping.currency,
+        CTX_AREA_FK200: "",
+        CTX_AREA_NK200: "",
+      },
+      OverseasBalanceRawSchema,
+    );
+    return normalizeOverseasPositions(raw, account, account.acntPrdtCd, internalMarket, mapping.currency, nowIso());
   },
 
   /** 환율 후보 조회. docs/08 §3.4에 따라 status는 항상 HYPOTHESIS로 반환된다. */

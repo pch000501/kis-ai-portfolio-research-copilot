@@ -4,6 +4,7 @@ import type {
   DataStatus,
   FxRate,
   MarketQuote,
+  Position,
 } from "@/types/kis-domain";
 import type { KisAccount } from "./env";
 import type {
@@ -150,6 +151,72 @@ export function normalizeDomesticCashBalance(
     retrievedAt,
     dataStatus: statusFor(deposit),
   };
+}
+
+/**
+ * VTTC8434R output1(보유종목). 실제 계좌가 보유 종목이 없어 이 매핑은 공식 문서 필드명
+ * (pdno/hldg_qty/pchs_avg_pric/evlu_amt)만 근거로 하며, 실보유 데이터로 검증되지 않았다
+ * (docs/09 §6.1 체크리스트). 값이 이상하면 이 함수부터 의심할 것.
+ */
+export function normalizeDomesticPositions(
+  raw: z.infer<typeof DomesticBalanceRawSchema>,
+  account: KisAccount,
+  acntPrdtCd: string,
+  retrievedAt: string,
+): Position[] {
+  // 종목번호(pdno)가 없는 행은 어떤 포지션인지 식별할 수 없어 빈 문자열로 채우지 않고
+  // 건너뛴다 — 식별자를 지어내지 않는다는 원칙(PM_GUIDE 7.2)은 숫자뿐 아니라 여기도 적용된다.
+  return raw.output1.flatMap((row) => {
+    if (row.pdno === undefined) return [];
+    const marketValue = row.evlu_amt !== undefined ? toNumberOrNull(row.evlu_amt) : null;
+    return [
+      {
+        accountRefMasked: maskAccount(account),
+        accountProductCode: acntPrdtCd,
+        internalMarket: "KR_EQUITY",
+        symbol: row.pdno,
+        currency: "KRW",
+        positionQuantity: row.hldg_qty !== undefined ? toNumberOrNull(row.hldg_qty) : null,
+        averagePrice: row.pchs_avg_pric !== undefined ? toNumberOrNull(row.pchs_avg_pric) : null,
+        nativeMarketValue: marketValue,
+        retrievedAt,
+        dataStatus: statusFor(marketValue),
+      },
+    ];
+  });
+}
+
+/**
+ * VTTS3012R output1(보유종목). 평가금액에 해당하는 필드를 공식 문서·PoC 어디에서도 아직
+ * 확인하지 못했다(docs/09 §6.1: "실보유 케이스는 P1/운영 단계 재확인"). 수량·매입평균가는
+ * 있지만 원화 계산에 필요한 nativeMarketValue는 잘못 매핑하느니 정직하게 MISSING으로 둔다
+ * (normalizeOverseasCashBalance와 동일한 판단).
+ */
+export function normalizeOverseasPositions(
+  raw: z.infer<typeof OverseasBalanceRawSchema>,
+  account: KisAccount,
+  acntPrdtCd: string,
+  internalMarket: string,
+  currency: string,
+  retrievedAt: string,
+): Position[] {
+  return raw.output1.flatMap((row) => {
+    if (row.ovrs_pdno === undefined) return [];
+    return [
+      {
+        accountRefMasked: maskAccount(account),
+        accountProductCode: acntPrdtCd,
+        internalMarket,
+        symbol: row.ovrs_pdno,
+        currency,
+        positionQuantity: row.ovrs_cblc_qty !== undefined ? toNumberOrNull(row.ovrs_cblc_qty) : null,
+        averagePrice: row.pchs_avg_pric !== undefined ? toNumberOrNull(row.pchs_avg_pric) : null,
+        nativeMarketValue: null,
+        retrievedAt,
+        dataStatus: "MISSING" as const,
+      },
+    ];
+  });
 }
 
 export function normalizeFxRates(

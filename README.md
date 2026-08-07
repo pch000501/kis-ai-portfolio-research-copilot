@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**(제안→승인→재검사까지), **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다(실제 모의 API + 단위 테스트로 검증 완료). 실제 주문 제출(Submitted 이후)은 모의 주문 TR_ID 미확정 + 별도 승인 필요(P2)로, 실제 LLM 연동은 AI 모델이 아직 미확정이라, 감사 로그 영속 저장소는 보존기간·접근통제 미확정(NFR-02)이라 각각 아직 연결하지 않았습니다. 남은 것은 이 조각들을 하나의 흐름으로 엮는 UI/API 라우트입니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
+문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**(제안→승인→재검사까지), **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief를 실제 UI/API로 종단간 연결**했습니다 — `GET /api/morning-brief`가 KIS 모의 API 조회부터 포트폴리오 계산·Rule Engine 평가·AI 브리핑 생성·감사 로그 기록까지 실제로 수행하고, 홈 화면(`/`)이 그 결과를 렌더링합니다(dev 서버로 실제 계좌 데이터를 확인 완료). 실제 주문 제출(Submitted 이후)은 모의 주문 TR_ID 미확정 + 별도 승인 필요(P2)로, 실제 LLM 연동은 AI 모델이 아직 미확정이라, 감사 로그 영속 저장소는 보존기간·접근통제 미확정(NFR-02)이라 각각 아직 연결하지 않았습니다. 나머지 사용자 시나리오(US-02~US-05)의 UI/API도 아직 없습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -47,17 +47,18 @@
 ## 저장소 구조
 
 ```
-src/app/                  Next.js App Router 엔트리
-src/services/kis-gateway/ KIS Adapter Gateway 1차 구현 (Environment Guard·Rate Limiter·정규화)
+src/app/                  Next.js App Router 엔트리 (page.tsx: Morning Brief 화면, api/morning-brief: 라우트 핸들러)
+src/services/kis-gateway/ KIS Adapter Gateway 1차 구현 (Environment Guard·Rate Limiter·정규화, 보유종목 조회 포함)
+src/services/morning-brief/ Morning Brief 오케스트레이션 (Gateway+Portfolio+Rule Engine+AI Copilot+Audit Log 연결)
+src/services/audit-log/   Audit Log 인메모리 저장소 (durable storage는 별도 결정 필요, NFR-02)
 src/domain/portfolio/     Portfolio/FX 계산 1차 구현 (순수 함수, FR-02/FR-03)
 src/domain/rule-engine/   Rule Engine 1차 구현 (순수 함수, FR-04, 가설 규칙 5종 + 집계)
 src/domain/order-orchestrator/ Order Orchestrator 1차 구현 (순수 함수, FR-07/08/14, Proposed→Approved→Preflight)
 src/domain/ai-copilot/    AI Copilot 1차 구현 (FR-06, 결정론적 템플릿 생성기 + 근거 검증, 실제 LLM 미연결)
 src/domain/audit-log/     Audit Log 순수 함수 1차 구현 (FR-09, 이벤트 생성·민감정보 탐지·흐름 재구성)
-src/services/audit-log/   Audit Log 인메모리 저장소 (durable storage는 별도 결정 필요, NFR-02)
 src/types/                Domain 타입 (kis-domain.ts, portfolio.ts, rule-engine.ts, order.ts, ai-briefing.ts, audit.ts — docs/08 기반)
 src/lib/                  공통 유틸리티 (아직 비어 있음)
-tests/unit/               도메인/규칙/주문/AI Copilot/Audit Log 단위 테스트 (vitest)
+tests/unit/               도메인/규칙/주문/AI Copilot/Audit Log/Morning Brief 단위 테스트 (vitest)
 scripts/poc/    PoC 전용 스크립트 (애플리케이션 코드 아님, src/에 편입하지 않음)
 data/           수집·정규화 데이터 (git에는 커밋되지 않음)
 logs/           운영 로그 (git에는 커밋되지 않음)
@@ -70,10 +71,10 @@ docs/           프로젝트 문서
 
 ```bash
 npm install
-npm run dev       # http://localhost:3000
+npm run dev       # http://localhost:3000 — 로컬 .env(모의투자 인증정보) 필요, Morning Brief가 실제 KIS API를 조회함
 npm run typecheck # tsc --noEmit
 npm run lint
-npm run test      # vitest (도메인/규칙 계산 단위 테스트)
+npm run test      # vitest (도메인/규칙/오케스트레이션 단위 테스트)
 npm run build
 ```
 

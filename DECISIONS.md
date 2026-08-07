@@ -229,3 +229,25 @@
 **영향**: `docs/06` 14장 MCP 항목을 "완료"로 갱신, 17장에 실행 결과 기록. MCP가 8개 범용 Tool(`api_type`으로 166개 API 라우팅) 구조이며 계좌번호를 클라이언트가 지정할 수 없어 서버 설정(모의 전용)이 구조적으로 강제된다는 사실을 확인함. 응답 데이터가 직접 Adapter PoC(`scripts/poc/`) 결과와 일치함을 교차 검증함. `docs/05` 6장에 반영. `D-003`(MCP 주문 Tool MVP 제외)은 그대로 유지 — 이번 PoC에서도 주문 관련 `api_type`은 호출하지 않음.
 
 **재검토 조건**: 없음. 다만 MCP를 실제 운영 아키텍처에 채택할지 여부는 이 PoC와 별개로 후속 아키텍처 설계 단계에서 다시 판단함.
+
+---
+
+## D-011. 기술 스택 확정: Next.js + TypeScript 단일 스택
+
+| 항목 | 내용 |
+|---|---|
+| 결정일 | 2026-08-08 |
+| 상태 | 확정 |
+| 승인자 | 사용자(프로젝트 오너) |
+
+**문제**: `docs/01`, `docs/07` 모두 기술 스택을 미확정으로 남겨뒀고, 아키텍처 설계서(`docs/07` 13장)는 스택 중립적 제약만 제시한 상태였음. 반면 저장소 초기 스캐폴딩(`src/app`, `src/domain`, `src/features`, `src/lib`, `src/services`, `src/types`)은 이미 Next.js(App Router) + TypeScript 구조를 강하게 암시하고 있었음.
+
+**선택지**: (1) Next.js + TypeScript 단일 스택 (2) Python(FastAPI) 백엔드 + 별도 프론트엔드 (3) 보류
+
+**결정**: Next.js + TypeScript 단일 스택을 채택한다. API Routes/Route Handlers가 `docs/07`의 KIS Adapter Gateway·Order Orchestrator 역할을 담당하고, 외부 응답 런타임 검증은 `zod` 등 스키마 검증 라이브러리로 수행한다.
+
+**근거**: 기존 스캐폴딩과 일치해 재설계 비용이 없음. `PM_GUIDE.md` 13.2가 "TypeScript를 채택할 경우 strict mode와 외부 응답 런타임 검증을 필수로 한다"고 이미 조건부로 명시하고 있어, 이번 결정으로 그 조항이 바로 적용 대상이 됨. AI Copilot 채팅 UI와 백엔드 로직(Gateway/Orchestrator/Rule Engine)을 한 언어로 관리할 수 있어 `docs/07` 13장의 "프로세스/모듈 단위 분리 배포 가능" 제약도 만족한다(모놀리식으로 시작하되 API Route 단위로 논리 분리).
+
+**영향**: `docs/07` 13장·16장, `docs/01` 4장 미확정 사항에서 "기술 스택"을 제거하고 확정 사항으로 이동. `docs/08` 10장(물리 스키마)은 여전히 미정이나 언어는 TypeScript로 고정됨. 향후 구현 시 `PM_GUIDE.md` 13.2(strict mode, 런타임 검증 필수)를 그대로 적용한다.
+
+**재검토 조건**: 구현 중 Next.js API Routes가 `docs/07`이 요구하는 신뢰 경계 분리(AI가 Gateway/Orchestrator를 직접 호출할 수 없는 구조)를 코드 레벨에서 강제하기 어렵다고 판명될 경우.

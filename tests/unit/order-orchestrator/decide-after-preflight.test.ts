@@ -3,7 +3,7 @@ import { decideAfterPreflight } from "@/domain/order-orchestrator/decide-after-p
 import { createProposal } from "@/domain/order-orchestrator/propose";
 import type { PreflightSnapshot } from "@/types/order";
 
-const PROPOSAL = createProposal({
+const PROPOSED_PROPOSAL = createProposal({
   proposalId: "prop-1",
   evaluationId: "eval-1",
   internalMarket: "KR_EQUITY",
@@ -16,6 +16,9 @@ const PROPOSAL = createProposal({
   blockingConditions: [],
   createdAt: "2026-08-07T00:00:00.000Z",
 });
+
+/** Preflight는 APPROVED 상태에서만 반영될 수 있다(decideApproval의 PROPOSED 전제와 대칭). */
+const PROPOSAL = { ...PROPOSED_PROPOSAL, status: "APPROVED" as const };
 
 function snapshot(overrides: Partial<PreflightSnapshot> = {}): PreflightSnapshot {
   return {
@@ -64,5 +67,14 @@ describe("decideAfterPreflight", () => {
     const failed = snapshot({ allPassed: false, failureReasons: ["MARKET_CLOSED"] });
     const decision = decideAfterPreflight(PROPOSAL, failed, "key-1", new Set(["key-1"]));
     expect(decision.outcome).toBe("RECHECK_FAILED");
+  });
+
+  it("APPROVED가 아닌 주문안(예: 아직 승인 전인 PROPOSED)은 재검사 결과를 반영할 수 없다", () => {
+    expect(() => decideAfterPreflight(PROPOSED_PROPOSAL, snapshot(), "key-1", new Set())).toThrow();
+  });
+
+  it("REJECTED 주문안도 재검사 결과를 반영할 수 없다", () => {
+    const rejected = { ...PROPOSED_PROPOSAL, status: "REJECTED" as const };
+    expect(() => decideAfterPreflight(rejected, snapshot(), "key-1", new Set())).toThrow();
   });
 });

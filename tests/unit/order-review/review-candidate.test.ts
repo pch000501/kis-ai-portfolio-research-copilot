@@ -16,6 +16,7 @@ import { getAllAuditEvents, resetAuditLogForTests } from "@/services/audit-log/s
 import { KisGateway } from "@/services/kis-gateway";
 import { getAllProposals, resetProposalsForTests } from "@/services/order-orchestrator/store";
 import { reviewCandidate } from "@/services/order-review/review-candidate";
+import { resetPortfolioHistoryForTests } from "@/services/portfolio-history";
 
 const T = "2026-08-07T00:00:00.000Z";
 
@@ -40,6 +41,7 @@ describe("reviewCandidate", () => {
   beforeEach(() => {
     resetAuditLogForTests();
     resetProposalsForTests();
+    resetPortfolioHistoryForTests();
 
     vi.mocked(KisGateway.getDomesticCashBalance).mockResolvedValue({
       accountRefMasked: "****0000",
@@ -80,9 +82,10 @@ describe("reviewCandidate", () => {
     );
   });
 
-  it("실제 시스템 상태(MDD 계산 정책 미확정)에서는 5개 규칙 중 MDD가 INSUFFICIENT_DATA라 NOT_CANDIDATE가 정직한 결과다", async () => {
-    // PortfolioSnapshot.maxDrawdown은 calculate-snapshot.ts에서 항상 null이다(FR-03 AC) —
-    // 이는 이 테스트가 Gateway를 모킹해도 우회할 수 없는, 실제 시스템의 정직한 한계다.
+  it("첫 호출은 MDD 관측치가 1개뿐이라 INSUFFICIENT_DATA이고 NOT_CANDIDATE가 정직한 결과다", async () => {
+    // fetchPortfolioState가 이번 호출로 관측치를 1개 추가하지만, calculateMaxDrawdown은
+    // 2개 미만이면 null을 반환한다(calculate-max-drawdown.ts) — 재시작/첫 호출 직후의
+    // 정직한 한계이지 버그가 아니다.
     const result = await reviewCandidate({
       internalMarket: "KR_EQUITY",
       symbol: "005930",
@@ -99,6 +102,25 @@ describe("reviewCandidate", () => {
     expect(weightRule?.resultStatus).toBe("CANDIDATE");
 
     expect(getAllProposals()).toEqual([]); // NOT_CANDIDATE면 주문안이 생성되지 않는다
+  });
+
+  it("두 번째 관측치부터 MDD를 계산할 수 있어(평가금액 변동 없으면 0%) 전체 파이프라인이 PROPOSAL_CREATED까지 도달한다", async () => {
+    await reviewCandidate({ internalMarket: "KR_EQUITY", symbol: "005930", targetWeight: 0.1, correlationId: "corr-1a" });
+    const result = await reviewCandidate({
+      internalMarket: "KR_EQUITY",
+      symbol: "005930",
+      targetWeight: 0.1,
+      correlationId: "corr-1b",
+    });
+
+    const mddRule = result.evaluation.evaluations.find((e) => e.ruleId === "RULE-MAX-DRAWDOWN");
+    expect(mddRule?.resultStatus).toBe("CANDIDATE"); // 평가금액이 두 관측 모두 동일 → 낙폭 0%
+    expect(result.outcome).toBe("PROPOSAL_CREATED");
+    if (result.outcome === "PROPOSAL_CREATED") {
+      expect(result.proposal.side).toBe("BUY");
+      expect(result.proposal.quantity).toBeGreaterThan(0);
+    }
+    expect(getAllProposals()).toHaveLength(1);
   });
 
   it("5개 규칙 평가가 전부 감사 이벤트로 기록된다", async () => {

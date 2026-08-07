@@ -13,12 +13,14 @@ vi.mock("@/services/kis-gateway", () => ({
 import { getAllAuditEvents, resetAuditLogForTests } from "@/services/audit-log/store";
 import { KisGateway } from "@/services/kis-gateway";
 import { buildMorningBrief } from "@/services/morning-brief/build-morning-brief";
+import { resetPortfolioHistoryForTests } from "@/services/portfolio-history";
 
 const T = "2026-08-07T00:00:00.000Z";
 
 describe("buildMorningBrief", () => {
   beforeEach(() => {
     resetAuditLogForTests();
+    resetPortfolioHistoryForTests();
     vi.mocked(KisGateway.getDomesticCashBalance).mockResolvedValue({
       accountRefMasked: "****0000",
       accountProductCode: "01",

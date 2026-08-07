@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**, **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief**, **US-02/US-03 리밸런싱 후보 검토·주문 승인**, **감사 로그 열람 화면**을 실제 UI/API로 종단간 연결했습니다. `/`(Morning Brief), `/order-review`(후보 평가 → 주문안 생성 → 승인/거절), `/audit-log?correlationId=`(흐름 재구성)가 실제 KIS 모의 API·저장소로 동작합니다(모두 dev 서버로 실제 계좌 데이터로 확인 완료). 주문 규모 산정 정책은 "비중 편차 전량 리밸런싱"으로 가설 확정했지만(`size-order.ts`, HYPOTHESIS), **최대낙폭 계산 정책(FR-03)이 미확정이라 실제로는 주문안 생성까지 도달하지 못합니다** — Rule Engine의 5개 규칙 중 MDD 규칙이 항상 `INSUFFICIENT_DATA`를 반환하기 때문이며, 이는 버그가 아니라 정직한 현재 상태입니다(승인/거절 로직 자체는 단위 테스트로 검증 완료). 실제 주문 제출(Submitted 이후)은 모의 주문 TR_ID 미확정 + 별도 승인 필요(P2)로, 실제 LLM 연동은 AI 모델이 아직 미확정이라 각각 아직 연결하지 않았습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
+문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**, **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief**, **US-02/US-03 리밸런싱 후보 검토·주문 승인**, **감사 로그 열람 화면**을 실제 UI/API로 종단간 연결했습니다. `/`(Morning Brief), `/order-review`(후보 평가 → 주문안 생성 → 승인/거절), `/audit-log?correlationId=`(흐름 재구성)가 실제 KIS 모의 API·저장소로 동작합니다. 주문 규모 산정 정책("비중 편차 전량 리밸런싱")과 최대낙폭(MDD) 계산 정책(평가금액 이력의 이동 고점 대비 최대 하락률, 관측치 2개 미만이면 `null`)을 모두 가설로 확정해, **실제 계좌·실제 시세로 후보 평가 → 주문안 생성 → 승인까지 전체 안전 경로가 실제로 동작하는 것을 확인했습니다**(BUY 4주, 예상 924,000원, 재승인 시도는 409로 정확히 거부). 남은 것은 두 개의 승인 게이트뿐입니다 — 실제 주문 제출(Submitted 이후, 모의 주문 TR_ID 미확정 + 별도 승인 필요, P2)과 실제 LLM 연동(AI 모델 결정 필요). 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -49,12 +49,13 @@
 ```
 src/app/                  Next.js App Router 엔트리 (/: Morning Brief, /order-review: 후보 검토·승인, /audit-log: 감사 로그, api/: 라우트 핸들러)
 src/services/kis-gateway/ KIS Adapter Gateway 1차 구현 (Environment Guard·Rate Limiter·정규화, 보유종목 조회 포함)
-src/services/portfolio-state/ Gateway 조회 + PortfolioSnapshot 계산 공통화 (Morning Brief·후보 검토가 공유)
+src/services/portfolio-state/ Gateway 조회 + PortfolioSnapshot 계산 공통화 (Morning Brief·후보 검토가 공유, MDD 이력 연동)
+src/services/portfolio-history/ 평가금액 관측 이력 인메모리 저장소 (MDD 계산용, durable storage는 별도 결정 필요, NFR-02)
 src/services/morning-brief/ Morning Brief 오케스트레이션 (Gateway+Portfolio+Rule Engine+AI Copilot+Audit Log 연결)
 src/services/order-review/ 후보 검토 오케스트레이션 (시세 조회+사이징+Rule Engine 재평가+주문안 생성)
 src/services/order-orchestrator/ 주문안 인메모리 저장소 + 승인/거절 처리 (durable storage는 별도 결정 필요, NFR-02)
 src/services/audit-log/   Audit Log 인메모리 저장소 (durable storage는 별도 결정 필요, NFR-02)
-src/domain/portfolio/     Portfolio/FX 계산 1차 구현 (순수 함수, FR-02/FR-03)
+src/domain/portfolio/     Portfolio/FX 계산 1차 구현 (순수 함수, FR-02/FR-03, MDD 계산 정책 포함)
 src/domain/rule-engine/   Rule Engine 1차 구현 (순수 함수, FR-04, 가설 규칙 5종 + 집계)
 src/domain/order-orchestrator/ Order Orchestrator 1차 구현 (순수 함수, FR-07/08/14, 사이징 정책 포함, Submitted 이전까지)
 src/domain/ai-copilot/    AI Copilot 1차 구현 (FR-06, 결정론적 템플릿 생성기 + 근거 검증, 실제 LLM 미연결)

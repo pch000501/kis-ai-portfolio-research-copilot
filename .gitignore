@@ -30,6 +30,7 @@ logs/*
 # 의존성·빌드·테스트 산출물
 node_modules/
 .next/
+out/
 dist/
 build/
 coverage/
@@ -38,6 +39,9 @@ test-results/
 .venv/
 __pycache__/
 *.pyc
+*.tsbuildinfo
+next-env.d.ts
+.vercel
 
 # 외부 MCP 소스 벤더 클론 (NFR-05: 격리 실행, 저장소에 편입하지 않음)
 scripts/mcp_poc/open-trading-api/

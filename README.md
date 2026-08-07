@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 + 조회 전용 PoC(P0, Trading MCP 읽기전용) 완료, 시스템 아키텍처 설계 단계입니다. 애플리케이션 코드(`src/*`)는 아직 없습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)와 [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md)를 참고하세요.
+문서화(요구사항·아키텍처·데이터모델·API명세) + 조회 전용 PoC(P0/P1, Trading MCP 읽기전용) + 기술 스택 확정을 마치고, Next.js 프로젝트 초기 스캐폴딩을 완료했습니다. KIS 연동·Rule Engine·AI Copilot 등 실제 도메인 로직은 아직 구현 전입니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -47,12 +47,28 @@
 ## 저장소 구조
 
 ```
-src/            애플리케이션 코드 (아직 비어 있음, 기술스택 미확정)
+src/app/        Next.js App Router 엔트리 (초기 스캐폴딩만 존재)
+src/domain/     Portfolio/FX 계산 등 순수 도메인 로직 (아직 비어 있음)
+src/services/   KIS Adapter Gateway 등 외부 연동 서비스 (아직 비어 있음)
+src/lib/        공통 유틸리티 (아직 비어 있음)
+src/types/      공유 타입 정의 (아직 비어 있음)
 tests/          단위/통합/E2E 테스트 (아직 비어 있음)
 scripts/poc/    PoC 전용 스크립트 (애플리케이션 코드 아님, src/에 편입하지 않음)
 data/           수집·정규화 데이터 (git에는 커밋되지 않음)
 logs/           운영 로그 (git에는 커밋되지 않음)
 docs/           프로젝트 문서
+```
+
+## 개발 서버 실행
+
+기술 스택은 Next.js + TypeScript로 확정됐습니다(`DECISIONS.md` D-011).
+
+```bash
+npm install
+npm run dev       # http://localhost:3000
+npm run typecheck # tsc --noEmit
+npm run lint
+npm run build
 ```
 
 ## 조회 전용 PoC 실행

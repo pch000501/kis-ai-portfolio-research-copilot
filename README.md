@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 및 조회 전용 PoC(P0) 단계입니다. 애플리케이션 코드(`src/*`)는 아직 없습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)와 [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md) 16장(P0 실행 결과)을 참고하세요.
+문서화 + 조회 전용 PoC(P0, Trading MCP 읽기전용) 완료, 시스템 아키텍처 설계 단계입니다. 애플리케이션 코드(`src/*`)는 아직 없습니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)와 [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -39,7 +39,8 @@
 | [`docs/03-AS-IS-TO-BE.md`](docs/03-AS-IS-TO-BE.md) | 업무 전환 정의 |
 | [`docs/04-KIS-API-MCP-조사계획.md`](docs/04-KIS-API-MCP-조사계획.md) | 공식 API·MCP 조사 계획 |
 | [`docs/05-KIS-API-MCP-조사결과.md`](docs/05-KIS-API-MCP-조사결과.md) | 공식 API·MCP 조사 결과 + PoC 검증 반영 |
-| [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md) | 조회 전용 PoC 계획 및 실행 결과 |
+| [`docs/06-조회전용-PoC-계획.md`](docs/06-조회전용-PoC-계획.md) | 조회 전용 PoC 계획 및 실행 결과 (KIS API 직접 호출 + Trading MCP) |
+| [`docs/07-시스템아키텍처설계서.md`](docs/07-시스템아키텍처설계서.md) | 컴포넌트 구조, 데이터 흐름, 주문 상태 머신, 아키텍처 리스크 |
 
 ## 저장소 구조
 

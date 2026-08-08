@@ -2,6 +2,7 @@ import type {
   CashBalance,
   DailyBar,
   DataStatus,
+  EtfNav,
   FxRate,
   MarketQuote,
   Position,
@@ -12,6 +13,7 @@ import type {
   DomesticBuyableRawSchema,
   DomesticDailyChartRawSchema,
   DomesticPriceRawSchema,
+  NavComparisonTrendRawSchema,
   OverseasBalanceRawSchema,
   OverseasBuyableRawSchema,
   OverseasDailyChartRawSchema,
@@ -58,6 +60,29 @@ export function normalizeDomesticPrice(
     dataStatus: statusFor(price),
     source: "KIS Open API",
     sourceTrId: "FHKST01010100",
+  };
+}
+
+/** docs/08 §3.5. 시장가·NAV 둘 다 값이 있을 때만 괴리율을 계산하고, 그 외에는 null(0으로 대체 금지). */
+export function normalizeEtfNav(
+  raw: z.infer<typeof NavComparisonTrendRawSchema>,
+  internalMarket: string,
+  symbol: string,
+  retrievedAt: string,
+): EtfNav {
+  const marketPrice = toNumberOrNull(raw.output1.stck_prpr);
+  const nav = toNumberOrNull(raw.output2.nav);
+  const premiumDiscountPct = marketPrice !== null && nav ? ((marketPrice - nav) / nav) * 100 : null;
+  return {
+    internalMarket,
+    symbol,
+    marketPrice,
+    nav,
+    premiumDiscountPct,
+    retrievedAt,
+    dataStatus: marketPrice !== null && nav !== null ? "OK" : "MISSING",
+    source: "KIS Open API",
+    sourceTrId: "FHPST02440000",
   };
 }
 

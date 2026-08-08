@@ -12,6 +12,7 @@ import {
   normalizeDomesticDailyBars,
   normalizeDomesticPositions,
   normalizeDomesticPrice,
+  normalizeEtfNav,
   normalizeFxRates,
   normalizeOverseasBuyable,
   normalizeOverseasCashBalance,
@@ -24,6 +25,7 @@ import {
   DomesticBuyableRawSchema,
   DomesticDailyChartRawSchema,
   DomesticPriceRawSchema,
+  NavComparisonTrendRawSchema,
   OverseasBalanceRawSchema,
   OverseasBuyableRawSchema,
   OverseasDailyChartRawSchema,
@@ -117,6 +119,17 @@ export const KisGateway = {
       DomesticBalanceRawSchema,
     );
     return normalizeDomesticPositions(raw, account, account.acntPrdtCd, nowIso());
+  },
+
+  /** ETF 시장가-NAV 비교(docs/08 §3.5). 국내 ETF만 지원(FID_COND_MRKT_DIV_CODE=J 한정, docs/09). */
+  async getEtfNav(symbol: string) {
+    const raw = await callKis(
+      "FHPST02440000",
+      "/uapi/etfetn/v1/quotations/nav-comparison-trend",
+      { FID_COND_MRKT_DIV_CODE: "J", FID_INPUT_ISCD: symbol },
+      NavComparisonTrendRawSchema,
+    );
+    return normalizeEtfNav(raw, "KR_EQUITY", symbol, nowIso());
   },
 
   async getDomesticBuyable(symbol: string) {

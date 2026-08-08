@@ -43,6 +43,16 @@ export const DomesticPriceRawSchema = KisEnvelopeSchema.extend({
   }),
 });
 
+// --- ETF NAV 비교추이(종목) (FHPST02440000) ---
+export const NavComparisonTrendRawSchema = KisEnvelopeSchema.extend({
+  output1: z.object({
+    stck_prpr: z.string(), // 시장가
+  }),
+  output2: z.object({
+    nav: z.string().optional(), // NAV
+  }),
+});
+
 // --- 국내 일봉 (FHKST03010100) ---
 const DomesticDailyBarRowSchema = z.object({
   stck_bsop_date: z.string(),

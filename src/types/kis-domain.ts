@@ -98,3 +98,22 @@ export interface BuyableAmount {
   retrievedAt: string;
   dataStatus: DataStatus;
 }
+
+/**
+ * ETF 시장가-NAV 비교(docs/08 §3.5). 현재 국내 ETF만 지원한다(NAV 비교추이(종목) API가
+ * FID_COND_MRKT_DIV_CODE=J 한정, docs/09). 시장가와 NAV가 같은 응답에 실려도 원천
+ * 기준시점은 다를 수 있다(NAV는 실시간 재계산, 시장가는 체결 기준) — 이 값에 의존하는
+ * 판단은 괴리율의 정상 변동폭과 유의미한 괴리를 구분할 임계값이 아직 없어 가설 상태다.
+ */
+export interface EtfNav {
+  internalMarket: string;
+  symbol: string;
+  marketPrice: number | null;
+  nav: number | null;
+  /** (marketPrice - nav) / nav * 100. nav가 0/null이거나 dataStatus≠OK면 null. */
+  premiumDiscountPct: number | null;
+  retrievedAt: string;
+  dataStatus: DataStatus;
+  source: string;
+  sourceTrId: string;
+}

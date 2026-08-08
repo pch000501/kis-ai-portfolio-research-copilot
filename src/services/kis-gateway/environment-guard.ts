@@ -17,6 +17,7 @@ export const ALLOWED_VIRTUAL_TR_IDS = new Set([
   "VTRP6504R", // 해외 체결기준현재잔고(환율 후보)
   "VTTC8908R", // 국내 매수가능조회
   "VTTS3007R", // 해외 매수가능금액조회
+  "FHPST02440000", // ETF NAV 비교추이(종목), 국내 한정
 ]);
 
 export class EnvironmentGuardError extends Error {}

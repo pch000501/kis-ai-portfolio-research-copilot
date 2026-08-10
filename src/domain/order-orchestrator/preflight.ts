@@ -9,7 +9,9 @@ export interface PreflightInputs {
   price: MarketDataPointForPreflight;
   /** currency가 KRW가 아니면 필수. */
   fxRate: MarketDataPointForPreflight | null;
-  /** BUY일 때 사용 — 인출 가능 예수금. */
+  /** BUY일 때 사용 — 인출 가능 예수금. **KRW 환산값이어야 한다**(proposal.estimatedAmount가
+   * 항상 KRW라 단위가 안 맞으면 비교가 성립하지 않는다 — 호출자가 원통화 예수금을
+   * fxRate로 환산해서 넘겨야 함, 2026-08-10 해외주문 연동 중 발견). */
   withdrawableDeposit: MarketDataPointForPreflight;
   /** SELL일 때 사용 — 조회 자체가 불가하면 null(docs/09: 모의 매도가능수량조회 NOT_SUPPORTED, 잔고로 대체 추정). */
   sellableQuantity: number | null;

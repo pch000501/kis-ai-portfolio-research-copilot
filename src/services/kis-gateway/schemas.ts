@@ -54,6 +54,12 @@ export const DomesticOrderCashRawSchema = KisEnvelopeSchema.extend({
     .optional(),
 });
 
+// --- 해외주식 주문 (나스닥/뉴욕/아멕스 매수, VTTT1002U) --- 응답 필드는 국내 주문과 동일
+// (KRX_FWDG_ORD_ORGNO/ODNO/ORD_TMD, 공식 샘플 chk_order.py COLUMN_MAPPING으로 확인).
+// 2026-08-10 PoC는 "모의투자 영업일이 아닙니다"(msg_cd=40100000)로 거부돼 형식만 실증됐고
+// 실제 output 스키마는 아직 라이브로 검증되지 않았다 — 공식 문서 기준 정의.
+export const OverseasOrderRawSchema = DomesticOrderCashRawSchema;
+
 // --- ETF NAV 비교추이(종목) (FHPST02440000) ---
 export const NavComparisonTrendRawSchema = KisEnvelopeSchema.extend({
   output1: z.object({

@@ -12,7 +12,10 @@ vi.mock("@/services/kis-gateway", async () => {
       getFxRates: vi.fn(),
       getDomesticPrice: vi.fn(),
       getDomesticDailyBars: vi.fn(),
+      getOverseasPrice: vi.fn(),
+      getOverseasDailyBars: vi.fn(),
       submitDomesticOrder: vi.fn(),
+      submitOverseasBuyOrder: vi.fn(),
     },
   };
 });
@@ -230,6 +233,72 @@ describe("submitProposal", () => {
 
     expect(result.outcome).toBe("SUBMITTED");
     expect(KisGateway.submitDomesticOrder).toHaveBeenCalledWith("SELL", "005930", 1, 230_500);
+  });
+
+  it("해외(나스닥) 매수 주문안도 제출을 지원한다(2026-08-10 VTTT1002U 형식 실증 반영)", async () => {
+    seedMaxDrawdownHistory();
+    vi.mocked(KisGateway.getOverseasCashBalance).mockResolvedValue({
+      accountRefMasked: "****0000",
+      accountProductCode: "01",
+      currency: "USD",
+      depositAmount: 5_000,
+      withdrawableAmount: 5_000,
+      retrievedAt: T,
+      dataStatus: "OK",
+    });
+    vi.mocked(KisGateway.getFxRates).mockResolvedValue([
+      {
+        baseCurrency: "USD",
+        quoteCurrency: "KRW",
+        rate: 1420.1,
+        rateType: "frst_bltn_exrt",
+        source: "test",
+        retrievedAt: T,
+        status: "HYPOTHESIS",
+        dataStatus: "OK",
+      },
+    ]);
+    vi.mocked(KisGateway.getOverseasPrice).mockResolvedValue({
+      internalMarket: "US_NASDAQ",
+      symbol: "AAPL",
+      currency: "USD",
+      price: 313.33,
+      changeAmount: 1,
+      changeRate: 0.2,
+      volume: 1_000_000,
+      retrievedAt: T,
+      dataStatus: "OK",
+      source: "test",
+      sourceTrId: "test",
+    });
+    vi.mocked(KisGateway.getOverseasDailyBars).mockResolvedValue(
+      Array.from({ length: 20 }, () => dailyBar(1_000_000)),
+    );
+    appendProposal(
+      approvedProposal({
+        internalMarket: "US_NASDAQ",
+        symbol: "AAPL",
+        quantity: 1,
+        estimatedAmount: 445_000,
+        postOrderWeight: 0.1,
+      }),
+    );
+    vi.mocked(KisGateway.submitOverseasBuyOrder).mockResolvedValue({
+      brokerOrderId: null, // 2026-08-10 PoC는 "영업일이 아님"으로 거부돼 아직 ODNO 미확보
+      submittedPriceUsd: 313.33,
+      submittedAt: T,
+    });
+
+    const result = await submitProposal("prop-1", "corr-1");
+
+    expect(result.outcome).toBe("SUBMITTED");
+    expect(KisGateway.submitOverseasBuyOrder).toHaveBeenCalledWith("US_NASDAQ", "AAPL", 1, 313.33);
+    expect(KisGateway.submitDomesticOrder).not.toHaveBeenCalled();
+  });
+
+  it("해외주식 매도는 아직 지원하지 않는다(TR_ID 미확정)", async () => {
+    appendProposal(approvedProposal({ internalMarket: "US_NASDAQ", symbol: "AAPL", side: "SELL" }));
+    await expect(submitProposal("prop-1", "corr-1")).rejects.toThrow(/매도는 아직 지원하지 않는다/);
   });
 
   it("존재하지 않는 주문안이면 NOT_FOUND를 반환한다", async () => {

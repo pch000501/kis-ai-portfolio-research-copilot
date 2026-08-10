@@ -31,6 +31,7 @@ import {
   OverseasBalanceRawSchema,
   OverseasBuyableRawSchema,
   OverseasDailyChartRawSchema,
+  OverseasOrderRawSchema,
   OverseasPriceRawSchema,
   PresentBalanceRawSchema,
 } from "./schemas";
@@ -168,6 +169,46 @@ export const KisGateway = {
     return {
       brokerOrderId: raw.output?.ODNO ?? null,
       submittedPriceKrw: roundedPrice,
+      submittedAt: nowIso(),
+    };
+  },
+
+  /**
+   * 해외(나스닥/뉴욕/아멕스) 매수 주문 제출. 매도는 포함하지 않는다 — 공식 저장소
+   * (koreainvestment/open-trading-api, examples_llm/overseas_stock/order/order.py)의
+   * 매도 TR_ID가 자체 모순이다: 코드의 기계적 치환은 VTTT1006U를 만들지만, 같은 파일의
+   * ord_dvsn 파라미터 설명 docstring은 "모의투자 VTTT1001U(미국 매도 주문)"라고 명시한다.
+   * 실증 없이 둘 중 하나를 고르는 건 위험해 매도는 보류한다.
+   *
+   * 2026-08-10 PoC: `rt_cd=1, msg_cd=40100000 "모의투자 영업일이 아닙니다"`로 거부됨 —
+   * TR_ID·파라미터 형식은 정상 접수됐다는 뜻이나(형식 오류가 아닌 영업일 판정),
+   * 실제 체결까지는 미국 시장 운영시간에 재실행해야 확인 가능하다.
+   */
+  async submitOverseasBuyOrder(internalMarket: string, symbol: string, quantity: number, limitPriceUsd: number) {
+    const mapping = getMarketMapping(internalMarket);
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const raw = await callKisOrder(
+      "VTTT1002U",
+      "/uapi/overseas-stock/v1/trading/order",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        OVRS_EXCG_CD: mapping.tradingExchangeCode,
+        PDNO: symbol,
+        ORD_QTY: String(quantity),
+        OVRS_ORD_UNPR: limitPriceUsd.toFixed(2),
+        CTAC_TLNO: "",
+        MGCO_APTM_ODNO: "",
+        SLL_TYPE: "", // 매수는 빈 문자열(공식 샘플) — 매도는 "00"이나 매도는 미지원
+        ORD_SVR_DVSN_CD: "0",
+        ORD_DVSN: "00", // 모의투자는 지정가만 허용(공식 문서)
+      },
+      OverseasOrderRawSchema,
+    );
+    return {
+      brokerOrderId: raw.output?.ODNO ?? null,
+      submittedPriceUsd: limitPriceUsd,
       submittedAt: nowIso(),
     };
   },

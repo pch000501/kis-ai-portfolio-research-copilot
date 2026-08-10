@@ -65,7 +65,7 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 | 매수가능조회 (`FR-08`) | `VTTC8908R` | `GET /uapi/domestic-stock/v1/trading/inquire-psbl-order` | `CANO, ACNT_PRDT_CD, PDNO, ORD_UNPR, ORD_DVSN=01(시장가), CMA_EVLU_AMT_ICLD_YN=N, OVRS_ICLD_YN=N` | `output→CashBalance.withdrawableAmount`(`ord_psbl_cash`), 최대매수수량(`max_buy_qty`) | `CONFIRMED (PoC)` |
 | ETF NAV 비교추이(종목) | `FHPST02440000` | `GET /uapi/etfetn/v1/quotations/nav-comparison-trend` | `FID_COND_MRKT_DIV_CODE=J, FID_INPUT_ISCD` | `output1.stck_prpr`(시장가) vs `output2.nav`(NAV) → 괴리율(`docs/08` 신규 필드 후보) | `CONFIRMED (PoC, 2026-08-07)` — 069500 괴리율 +0.1614%, 148070 괴리율 +0.0641% 실측(`scripts/poc/kis_poc_etf_nav.py`) |
 | 매도가능수량조회 | `TTTC8408R` (실전 전용 확인) | `/uapi/domestic-stock/v1/trading/inquire-psbl-sell` | — | `Position.sellableQuantity` | **`NOT_SUPPORTED` (모의, PoC로 확인)** — 응답 `EGW02006 "모의투자 TR 이 아닙니다"`. 공식 샘플에 모의용 `TR_ID` 분기 자체가 없음. 모의에서는 잔고조회(`VTTC8434R`) 응답의 보유수량으로 대체 추정 필요 |
-| 주식주문(현금) | `VTTC0802U`(매수) | `POST /uapi/domestic-stock/v1/trading/order-cash` | `CANO, ACNT_PRDT_CD, PDNO, ORD_DVSN=00(지정가), ORD_QTY, ORD_UNPR` + 본문 해시(`POST /uapi/hashkey` → `hashkey` 헤더) | `OrderExecution` | `PARTIALLY_CONFIRMED (PoC, 2026-08-07)` — TR_ID·해시키·요청 형식은 API가 정상 접수해 실증됨(`rt_cd=1, msg_cd=40580000 "모의투자 장종료 입니다"`, 형식 오류가 아니라 정상적인 장운영시간 검증에 걸림). **체결까지의 실제 접수 성공은 장운영시간(평일 09:00–15:30 KST) 재실행으로 아직 확인 필요.** 해시키 발급 직후 주문 호출까지 최소 1.2초 간격 필요(연속 호출 시 `EGW00201` 초당거래건수초과 재현됨, `scripts/poc/kis_poc_p2_order.py`) |
+| 주식주문(현금, 매수) | `VTTC0802U` | `POST /uapi/domestic-stock/v1/trading/order-cash` | `CANO, ACNT_PRDT_CD, PDNO, ORD_DVSN=00(지정가), ORD_QTY, ORD_UNPR(호가단위 준수 필수)` + 본문 해시(`POST /uapi/hashkey` → `hashkey` 헤더) | `OrderExecution`(`output.ODNO`=주문번호) | `CONFIRMED (PoC, 2026-08-10)` — 장중 실제 접수·체결 성공(`rt_cd=0, msg_cd=40600000 "모의투자 매수주문이 완료 되었습니다"`, `ODNO=0000021894`, 잔고조회로 `hldg_qty=1` 반영 확인). **호가단위(tick size) 미준수 시 `msg_cd=40030000 "호가단위 오류"`로 거부됨** — 지정가는 KRX 호가단위 규칙(2천/5천/2만/5만/20만/50만원 구간별 1/5/10/50/100/500/1000원)에 맞춰 반올림해야 함(`scripts/poc/kis_poc_p2_order.py`의 `round_to_tick_size()`). 해시키 발급 직후 주문 호출까지 최소 1.2초 간격 필요(연속 호출 시 `EGW00201` 초당거래건수초과 재현됨) |
 | 주식주문(정정취소) | `SAMPLE_ONLY` | `/uapi/domestic-stock/v1/trading/order-rvsecncl` | — | `OrderExecution` 상태 갱신 | `SAMPLE_ONLY`, P2 대상 |
 | 국내휴장일조회 | `CTCA0903R` (실전 전용 확인) | `GET /uapi/domestic-stock/v1/quotations/chk-holiday` | `BASS_DT(YYYYMMDD), CTX_AREA_FK, CTX_AREA_NK` | 시장 상태 판단 보조 | **`NOT_SUPPORTED` (모의, PoC로 확인)** — `EGW02006 "모의투자 TR 이 아닙니다"`. **공식 문서가 "원장서비스 연관, 1일 1회 호출 권장"이라 명시**하므로 실전에서도 호출 빈도를 엄격히 제한해야 함. 모의 환경의 시장 상태 판단은 대안 필요(6장) |
 
@@ -139,7 +139,6 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 ## 8. 미확정 사항
 
 - `DOCUMENTED`/`SAMPLE_ONLY` 상태로 남은 API(정정취소, 체결·미체결)의 모의 `TR_ID` 세부 확정 — 필요 시 추가 PoC
-- 국내주식 매수 주문(`VTTC0802U`)의 **장운영시간 중 실제 접수·체결 확인** — 형식은 실증됐으나(3장) 체결까지는 미확인
 - 국내주식 매도 주문, 해외주식 주문의 정확한 모의 `TR_ID`와 요청 파라미터 — 매수 PoC와 동일한 방식으로 추가 확인 필요
 - 다우30/나스닥100/S&P500 외 해외 종목의 일봉 조회 API
 - 정확한 Rate Limit 수치 (매수 주문 PoC로 해시키→주문 호출 간 최소 1.2초 필요는 확인됨)
@@ -150,5 +149,7 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 1. ~~P1 PoC(주문 가능 금액, 휴장·시장 상태)~~ — 완료(2026-08-08). 결과는 3~4장, 6.1절 참조
 2. 기술 스택 결정 후 Gateway 구현 착수 (`DECISIONS.md` D-011, Next.js + TypeScript로 확정됨)
 3. 시장 상태 판단 대안(6.1절) 결정
-4. ~~P2(주문 PoC) 매수 요청 형식 실증~~ — 완료(2026-08-07, 사용자 승인 하에 진행). `VTTC0802U`/해시키/파라미터 형식 확인. 장마감 후 실행이라 실제 접수·체결은 미확인 — 평일 09:00–15:30 KST 재실행 필요
-5. 재실행으로 실제 접수·체결 확인 후 `KisGateway.submitOrder()` 구현 + Order Orchestrator Submitted 이후 상태 연결(`docs/07` 8장)
+4. ~~P2(주문 PoC) 매수 요청 형식 실증~~ — 완료(2026-08-07). `VTTC0802U`/해시키/파라미터 형식 확인
+5. ~~장중 재실행으로 실제 접수·체결 확인~~ — 완료(2026-08-10). 호가단위 반올림 추가 후 `ODNO=0000021894`로 실제 체결
+6. `KisGateway.submitOrder()` 구현 + Order Orchestrator Submitted 이후 상태 연결(`docs/07` 8장) — 진행 중
+7. 매도 주문, 해외주식 주문 PoC — 매수와 동일한 방식으로 추가 실증 필요

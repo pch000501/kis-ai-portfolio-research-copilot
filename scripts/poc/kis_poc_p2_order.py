@@ -54,6 +54,25 @@ def get_hashkey(base_url, app_key, app_secret, body: dict) -> str:
     return hash_value
 
 
+def round_to_tick_size(price: int) -> int:
+    """KRX 국내주식 호가단위(2023-01 개정 기준)에 맞춰 가격을 반올림한다.
+    2026-08-10 PoC에서 지정가 주문이 `msg_cd=40030000 "호가단위 오류"`로 거부된 뒤 추가함 —
+    가격만 맞으면 통과한다는 걸 실증하기 위한 최소 반올림이며, 운영 코드의 최종 정책은 아니다."""
+    tiers = [
+        (2_000, 1),
+        (5_000, 5),
+        (20_000, 10),
+        (50_000, 50),
+        (200_000, 100),
+        (500_000, 500),
+        (float("inf"), 1000),
+    ]
+    for upper, tick in tiers:
+        if price < upper:
+            return round(price / tick) * tick
+    return price
+
+
 def fetch_domestic_price_value(base_url, token, app_key, app_secret, symbol: str) -> int:
     """가격 조회 결과에서 정수 현재가만 뽑는다(지정가 주문 단가 산정용)."""
     headers = {
@@ -132,9 +151,10 @@ def main():
 
     token = issue_token(base_url, app_key, app_secret)
     try:
-        price = fetch_domestic_price_value(base_url, token, app_key, app_secret, symbol)
+        raw_price = fetch_domestic_price_value(base_url, token, app_key, app_secret, symbol)
+        price = round_to_tick_size(raw_price)
         notional = price * qty
-        print(f"[사전점검] {symbol} 현재가={price}원 수량={qty} 예상금액={notional}원")
+        print(f"[사전점검] {symbol} 현재가={raw_price}원 → 호가단위 반올림={price}원 수량={qty} 예상금액={notional}원")
         if notional > HARD_MAX_NOTIONAL_KRW:
             raise SystemExit(f"[한도] 예상금액 {notional}원이 PoC 상한({HARD_MAX_NOTIONAL_KRW}원)을 초과합니다.")
 

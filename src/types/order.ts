@@ -1,10 +1,8 @@
 /**
  * Order Orchestrator 타입 (docs/08 §6, docs/07 §8 상태 머신, docs/01 FR-07/08/14).
  *
- * 실제 KIS 주문 API 호출(매수/매도)은 이 구현 범위에 포함하지 않는다 — 정확한 모의
- * `TR_ID`가 아직 미확정이고, docs/09 §체크리스트에 "실제 호출은 별도 승인 필요(P2)"로
- * 명시돼 있다. 이 모듈은 Submitted 직전까지의 상태 전이(제안→승인→재검사→멱등성 확인)만
- * 담당하며, 실제 제출은 별도 승인 이후 Gateway에 주문 메서드를 추가해 연결한다.
+ * 국내주식 매수(`VTTC0802U`)는 2026-08-10 P2 PoC로 실제 접수·체결까지 확인됐다(docs/09 3장).
+ * 매도·해외주식 주문은 아직 미실증이라 `submitDomesticBuyOrder` 외의 제출 경로는 없다.
  */
 import type { DataStatus } from "./kis-domain";
 
@@ -79,7 +77,7 @@ export interface IdempotencyKeyParts {
   strategyVersion: string;
 }
 
-/** docs/08 §6.4. 실제 제출은 이 구현 범위 밖 — 타입만 정의해 향후 P2 연결 지점을 명시한다. */
+/** docs/08 §6.4. `submit-proposal.ts`가 KisGateway 제출 결과를 이 타입으로 매핑한다. */
 export interface OrderExecution {
   executionId: string;
   preflightSnapshotId: string;

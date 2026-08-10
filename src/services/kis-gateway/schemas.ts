@@ -43,6 +43,17 @@ export const DomesticPriceRawSchema = KisEnvelopeSchema.extend({
   }),
 });
 
+// --- 국내 주식주문(현금) 매수 (VTTC0802U) --- 필드명이 대문자인 것은 KIS 응답 원본 그대로다.
+export const DomesticOrderCashRawSchema = KisEnvelopeSchema.extend({
+  output: z
+    .object({
+      KRX_FWDG_ORD_ORGNO: z.string().optional(),
+      ODNO: z.string().optional(), // 주문번호
+      ORD_TMD: z.string().optional(), // 주문시각
+    })
+    .optional(),
+});
+
 // --- ETF NAV 비교추이(종목) (FHPST02440000) ---
 export const NavComparisonTrendRawSchema = KisEnvelopeSchema.extend({
   output1: z.object({

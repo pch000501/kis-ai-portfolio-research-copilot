@@ -18,6 +18,7 @@ export const ALLOWED_VIRTUAL_TR_IDS = new Set([
   "VTTC8908R", // 국내 매수가능조회
   "VTTS3007R", // 해외 매수가능금액조회
   "FHPST02440000", // ETF NAV 비교추이(종목), 국내 한정
+  "VTTC0802U", // 국내 주식주문(현금) 매수 — 2026-08-10 장중 PoC로 실제 체결 확인(docs/09 3장)
 ]);
 
 export class EnvironmentGuardError extends Error {}

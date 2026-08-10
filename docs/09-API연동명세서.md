@@ -148,8 +148,9 @@ PoC 결과: 토큰은 절대 로그·문서에 원문 기록하지 않는다(마
 
 1. ~~P1 PoC(주문 가능 금액, 휴장·시장 상태)~~ — 완료(2026-08-08). 결과는 3~4장, 6.1절 참조
 2. 기술 스택 결정 후 Gateway 구현 착수 (`DECISIONS.md` D-011, Next.js + TypeScript로 확정됨)
-3. 시장 상태 판단 대안(6.1절) 결정
+3. ~~시장 상태 판단 대안(6.1절) 결정~~ — 임시 결정(2026-08-10). 평일 09:00–15:30 KST 휴리스틱(`determineKrxMarketStatus`)으로 채움, 공휴일 테이블 없음(알려진 gap). 실제 API 거부 응답이 최종 안전망 역할을 하므로 P2 운영에는 지장 없음
 4. ~~P2(주문 PoC) 매수 요청 형식 실증~~ — 완료(2026-08-07). `VTTC0802U`/해시키/파라미터 형식 확인
 5. ~~장중 재실행으로 실제 접수·체결 확인~~ — 완료(2026-08-10). 호가단위 반올림 추가 후 `ODNO=0000021894`로 실제 체결
-6. `KisGateway.submitOrder()` 구현 + Order Orchestrator Submitted 이후 상태 연결(`docs/07` 8장) — 진행 중
+6. ~~`KisGateway.submitOrder()` 구현 + Order Orchestrator Submitted 이후 상태 연결~~ — 완료(2026-08-10). `submitProposal()`이 재검사→제출까지 담당, `/order-review` UI에서 실제 계좌로 종단간 실증(`brokerOrderId=0000024057`, `docs/07` 8장)
 7. 매도 주문, 해외주식 주문 PoC — 매수와 동일한 방식으로 추가 실증 필요
+8. 체결 확인(`Submitted → Filled`) API — 미체결/체결내역 조회가 `SAMPLE_ONLY`라 아직 미구현

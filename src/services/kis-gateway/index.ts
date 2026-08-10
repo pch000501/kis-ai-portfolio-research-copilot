@@ -3,9 +3,10 @@
  * 이 모듈이 KIS Open API와 통신하는 유일한 경로다 — AI/Rule Engine/Orchestrator는
  * 이 함수들의 반환값(Domain 타입)만 받고 원본 응답을 직접 보지 않는다.
  */
-import { callKis, KisApiError } from "./client";
+import { callKis, callKisOrder, KisApiError } from "./client";
 import { loadKisEnv, splitAccount } from "./env";
 import { getMarketMapping } from "./market-mapping";
+import { roundToTickSize } from "./tick-size";
 import {
   normalizeDomesticBuyable,
   normalizeDomesticCashBalance,
@@ -24,6 +25,7 @@ import {
   DomesticBalanceRawSchema,
   DomesticBuyableRawSchema,
   DomesticDailyChartRawSchema,
+  DomesticOrderCashRawSchema,
   DomesticPriceRawSchema,
   NavComparisonTrendRawSchema,
   OverseasBalanceRawSchema,
@@ -130,6 +132,37 @@ export const KisGateway = {
       NavComparisonTrendRawSchema,
     );
     return normalizeEtfNav(raw, "KR_EQUITY", symbol, nowIso());
+  },
+
+  /**
+   * 국내주식 현금 매수 주문 제출(P2, 2026-08-10 사용자 승인 하에 장중 실제 접수·체결 확인).
+   * limitPriceKrw는 KRX 호가단위에 맞춰 자동 반올림한다 — 미준수 시 API가
+   * msg_cd=40030000("호가단위 오류")로 거부함을 PoC로 확인(scripts/poc/kis_poc_p2_order.py).
+   * rt_cd≠0(명확한 거부)은 KisApiError(rtCd 포함)로, 그 외 실패(HTTP 오류·해시키 실패·네트워크
+   * 예외)는 rtCd 없는 오류로 던진다 — 호출자가 이 차이로 FAILED/UNCERTAIN을 구분한다.
+   */
+  async submitDomesticBuyOrder(symbol: string, quantity: number, limitPriceKrw: number) {
+    const env = loadKisEnv();
+    const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
+    const roundedPrice = roundToTickSize(limitPriceKrw);
+    const raw = await callKisOrder(
+      "VTTC0802U",
+      "/uapi/domestic-stock/v1/trading/order-cash",
+      {
+        CANO: account.cano,
+        ACNT_PRDT_CD: account.acntPrdtCd,
+        PDNO: symbol,
+        ORD_DVSN: "00",
+        ORD_QTY: String(quantity),
+        ORD_UNPR: String(roundedPrice),
+      },
+      DomesticOrderCashRawSchema,
+    );
+    return {
+      brokerOrderId: raw.output?.ODNO ?? null,
+      submittedPriceKrw: roundedPrice,
+      submittedAt: nowIso(),
+    };
   },
 
   async getDomesticBuyable(symbol: string) {

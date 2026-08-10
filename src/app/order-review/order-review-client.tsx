@@ -90,6 +90,23 @@ export default function OrderReviewClient({ initialProposals }: { initialProposa
     }
   }
 
+  async function handleSubmitOrder(proposal: OrderProposalView) {
+    const confirmed = window.confirm(
+      `실제 모의투자 계좌에 주문을 접수합니다.\n${proposal.symbol} ${proposal.side} ${proposal.quantity}주 (예상 ${proposal.estimatedAmount.toLocaleString("ko-KR")}원)\n계속할까요?`,
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`/api/order-proposals/${proposal.proposalId}/submit`, { method: "POST" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(typeof body?.error === "string" ? body.error : `HTTP ${res.status}`);
+      window.alert(`제출 결과: ${body.outcome}`);
+      await loadProposals();
+    } catch (error) {
+      window.alert(`제출 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+    }
+  }
+
   async function handleDecision(proposalId: string, decision: "approve" | "reject") {
     const approvedBy = window.prompt("승인/거절 주체(사용자 식별자)를 입력하세요:", "user-1");
     if (!approvedBy) return;
@@ -209,6 +226,11 @@ export default function OrderReviewClient({ initialProposals }: { initialProposa
                       거절
                     </button>
                   </div>
+                )}
+                {proposal.status === "APPROVED" && (
+                  <button type="button" onClick={() => handleSubmitOrder(proposal)}>
+                    실제 주문 제출 (국내 매수만 지원)
+                  </button>
                 )}
               </li>
             ))}

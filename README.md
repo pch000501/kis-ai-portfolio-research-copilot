@@ -23,7 +23,7 @@
 
 ## 현재 상태
 
-문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**, **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 1차 구현했습니다. 이어서 **US-01 Morning Brief**, **US-02/US-03 리밸런싱 후보 검토·주문 승인**, **감사 로그 열람 화면**을 실제 UI/API로 종단간 연결했습니다. `/`(Morning Brief), `/order-review`(후보 평가 → 주문안 생성 → 승인/거절), `/audit-log?correlationId=`(흐름 재구성)가 실제 KIS 모의 API·저장소로 동작합니다. 주문 규모 산정 정책("비중 편차 전량 리밸런싱")과 최대낙폭(MDD) 계산 정책(평가금액 이력의 이동 고점 대비 최대 하락률, 관측치 2개 미만이면 `null`)을 모두 가설로 확정해, **실제 계좌·실제 시세로 후보 평가 → 주문안 생성 → 승인까지 전체 안전 경로가 실제로 동작하는 것을 확인했습니다**(BUY 4주, 예상 924,000원, 재승인 시도는 409로 정확히 거부). 남은 것은 두 개의 승인 게이트뿐입니다 — 실제 주문 제출(Submitted 이후, 모의 주문 TR_ID 미확정 + 별도 승인 필요, P2)과 실제 LLM 연동(AI 모델 결정 필요). 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
+문서화 + 조회 전용 PoC(P0/P1, Trading MCP) + 기술 스택 확정 + Next.js 스캐폴딩을 마치고, MVP 아키텍처 6개 컴포넌트(**KIS Adapter Gateway**, **Portfolio/FX 계산**, **Rule Engine**, **Order Orchestrator**, **AI Copilot**(템플릿 생성기 기반), **Audit Log**(인메모리))를 모두 구현했습니다. **US-01 Morning Brief**, **US-02/US-03 리밸런싱 후보 검토·주문 승인**, **US-04 실제 주문 제출**, **감사 로그 열람 화면**을 실제 UI/API로 종단간 연결했습니다. `/`(Morning Brief), `/order-review`(후보 평가 → 주문안 생성 → 승인 → 실제 제출), `/audit-log?correlationId=`(흐름 재구성)가 실제 KIS 모의 API·저장소로 동작합니다. 대상 유니버스·목표비중(코어-위성 9종목, `docs/02` 1.5절)과 투자 원칙(레이 달리오·존 보글 결합, `docs/02` 1.6절)을 확정했고, 주문 규모 산정·MDD 계산 정책도 가설로 확정했습니다. **2026-08-10 장중 실제 계좌로 승인→재검사→제출까지 전체 경로가 실제 체결까지 동작하는 것을 확인했습니다**(국내주식 매수, `brokerOrderId` 실제 발급 확인). 남은 것은 매도·해외주식 주문 확장과 실제 LLM 연동(AI 모델 결정 필요)입니다. 최신 진행 상황은 [`DECISIONS.md`](DECISIONS.md)를 참고하세요.
 
 ## 문서 구조
 
@@ -53,11 +53,11 @@ src/services/portfolio-state/ Gateway 조회 + PortfolioSnapshot 계산 공통�
 src/services/portfolio-history/ 평가금액 관측 이력 인메모리 저장소 (MDD 계산용, durable storage는 별도 결정 필요, NFR-02)
 src/services/morning-brief/ Morning Brief 오케스트레이션 (Gateway+Portfolio+Rule Engine+AI Copilot+Audit Log 연결)
 src/services/order-review/ 후보 검토 오케스트레이션 (시세 조회+사이징+Rule Engine 재평가+주문안 생성)
-src/services/order-orchestrator/ 주문안 인메모리 저장소 + 승인/거절 처리 (durable storage는 별도 결정 필요, NFR-02)
+src/services/order-orchestrator/ 주문안 인메모리 저장소 + 승인/거절/재검사/실제 제출(국내 매수) 처리 (durable storage는 별도 결정 필요, NFR-02)
 src/services/audit-log/   Audit Log 인메모리 저장소 (durable storage는 별도 결정 필요, NFR-02)
 src/domain/portfolio/     Portfolio/FX 계산 1차 구현 (순수 함수, FR-02/FR-03, MDD 계산 정책 포함)
 src/domain/rule-engine/   Rule Engine 1차 구현 (순수 함수, FR-04, 가설 규칙 5종 + 집계)
-src/domain/order-orchestrator/ Order Orchestrator 1차 구현 (순수 함수, FR-07/08/14, 사이징 정책 포함, Submitted 이전까지)
+src/domain/order-orchestrator/ Order Orchestrator 1차 구현 (순수 함수, FR-07/08/14, 사이징 정책·장운영시간 휴리스틱 포함)
 src/domain/ai-copilot/    AI Copilot 1차 구현 (FR-06, 결정론적 템플릿 생성기 + 근거 검증, 실제 LLM 미연결)
 src/domain/audit-log/     Audit Log 순수 함수 1차 구현 (FR-09, 이벤트 생성·민감정보 탐지·흐름 재구성)
 src/types/                Domain 타입 (kis-domain.ts, portfolio.ts, rule-engine.ts, order.ts, ai-briefing.ts, audit.ts — docs/08 기반)

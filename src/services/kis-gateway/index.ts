@@ -135,18 +135,25 @@ export const KisGateway = {
   },
 
   /**
-   * 국내주식 현금 매수 주문 제출(P2, 2026-08-10 사용자 승인 하에 장중 실제 접수·체결 확인).
+   * 국내주식 현금 매수/매도 주문 제출(P2, 2026-08-10 사용자 승인 하에 장중 실제 접수·체결
+   * 확인 — 매수 `ODNO=0000024057`, 매도 `ODNO=0000025892`). TR_ID는 side로 결정한다
+   * (`VTTC0802U` 매수 / `VTTC0801U` 매도, 공식 저장소 constants.py 기준).
    * limitPriceKrw는 KRX 호가단위에 맞춰 자동 반올림한다 — 미준수 시 API가
    * msg_cd=40030000("호가단위 오류")로 거부함을 PoC로 확인(scripts/poc/kis_poc_p2_order.py).
    * rt_cd≠0(명확한 거부)은 KisApiError(rtCd 포함)로, 그 외 실패(HTTP 오류·해시키 실패·네트워크
    * 예외)는 rtCd 없는 오류로 던진다 — 호출자가 이 차이로 FAILED/UNCERTAIN을 구분한다.
+   *
+   * 매도 관찰(2026-08-10 PoC): 접수 직후 잔고조회에서 `hldg_qty`는 바로 줄지 않고
+   * `ord_psbl_qty`(추가 매도가능수량)만 먼저 반영됐다 — 체결과 잔고 갱신 시점이 다를 수
+   * 있다는 뜻이라, 이 값만으로 "이미 매도됐다"고 단정하면 안 된다(알려진 gap).
    */
-  async submitDomesticBuyOrder(symbol: string, quantity: number, limitPriceKrw: number) {
+  async submitDomesticOrder(side: "BUY" | "SELL", symbol: string, quantity: number, limitPriceKrw: number) {
     const env = loadKisEnv();
     const account = splitAccount(env.KIS_VIRTUAL_ACCOUNT_ID);
     const roundedPrice = roundToTickSize(limitPriceKrw);
+    const trId = side === "BUY" ? "VTTC0802U" : "VTTC0801U";
     const raw = await callKisOrder(
-      "VTTC0802U",
+      trId,
       "/uapi/domestic-stock/v1/trading/order-cash",
       {
         CANO: account.cano,

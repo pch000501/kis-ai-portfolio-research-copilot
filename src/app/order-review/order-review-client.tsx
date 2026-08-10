@@ -229,7 +229,7 @@ export default function OrderReviewClient({ initialProposals }: { initialProposa
                 )}
                 {proposal.status === "APPROVED" && (
                   <button type="button" onClick={() => handleSubmitOrder(proposal)}>
-                    실제 주문 제출 (국내 매수만 지원)
+                    실제 주문 제출 (국내주식만 지원)
                   </button>
                 )}
               </li>

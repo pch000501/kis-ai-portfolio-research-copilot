@@ -1,8 +1,9 @@
 /**
  * Order Orchestrator 타입 (docs/08 §6, docs/07 §8 상태 머신, docs/01 FR-07/08/14).
  *
- * 국내주식 매수(`VTTC0802U`)는 2026-08-10 P2 PoC로 실제 접수·체결까지 확인됐다(docs/09 3장).
- * 매도·해외주식 주문은 아직 미실증이라 `submitDomesticBuyOrder` 외의 제출 경로는 없다.
+ * 국내주식 매수(`VTTC0802U`)·매도(`VTTC0801U`)는 2026-08-10 P2 PoC로 실제 접수·체결까지
+ * 확인됐다(docs/09 3장). 해외주식 주문은 아직 미실증이라 `submitDomesticOrder` 외의 제출
+ * 경로는 없다.
  */
 import type { DataStatus } from "./kis-domain";
 

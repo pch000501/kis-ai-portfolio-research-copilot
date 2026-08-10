@@ -87,7 +87,7 @@ MVP 핵심 경로는 KIS Open API를 직접 감싸는 읽기 전용 Adapter부�
 | 주문 가능 | `inquire_psbl_order` | 공식 샘플·포털의 매수가능조회 | 모의 `VTTC8908R`, 2026-08-08 PoC 성공(`docs/06` 18장) | `CONFIRMED` |
 | 매도 가능 | `inquire_psbl_sell` | 공식 샘플·포털 | 공식 샘플에 모의 `TR_ID` 분기 없음. 2026-08-08 PoC에서 실전 `TR_ID`(`TTTC8408R`)로 호출 시 `EGW02006 "모의투자 TR 이 아닙니다"` 응답 확인 | `NOT_SUPPORTED` (모의) |
 | 매수 | `order_cash` 계열 | 포털의 주식주문(현금) | 모의 매수 `VTTC0802U`, 2026-08-10 장중 PoC로 실제 접수·체결 확인(`ODNO=0000021894`, `docs/09` 3장). 지정가 호가단위(tick size) 미준수 시 거부됨을 실증하고 반올림 로직 추가 | `CONFIRMED` |
-| 매도 | `order_cash` 계열 | 포털의 주식주문(현금) | 매수와 동일 엔드포인트, 매도 TR_ID·파라미터는 아직 PoC 미실행 | `DOCUMENTED` |
+| 매도 | `order_cash` 계열 | 포털의 주식주문(현금) | 모의 매도 `VTTC0801U`, 2026-08-10 장중 PoC로 실제 접수 확인(`ODNO=0000025892`, `docs/09` 3장) | `CONFIRMED` |
 | 정정·취소 | `order_rvsecncl` | `/uapi/domestic-stock/v1/trading/order-rvsecncl` | 모의 분기 존재 여부 PoC 전 재확인 | `SAMPLE_ONLY` |
 | 체결 | `inquire_daily_ccld` | 주식일별주문체결조회 | 모의지원 세부 재확인 | `DOCUMENTED` |
 | 미체결 | `inquire_psbl_rvsecncl` | 주식정정취소가능주문조회 | 미체결 대용 가능성 PoC 필요 | `DOCUMENTED` |

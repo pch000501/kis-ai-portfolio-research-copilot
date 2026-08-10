@@ -30,16 +30,18 @@ function formatTradingDateKst(now: Date): string {
 }
 
 /**
- * FR-08 실행 직전 재검사 → 제출. 현재 국내주식 매수만 지원한다(2026-08-10 P2 PoC 범위,
- * KisGateway.submitDomesticBuyOrder 참고). 알려진 gap: 미체결 조회 API가 모의에서 미확정이라
- * pendingOrderCount는 항상 0으로 취급한다(docs/09 §8) — 실제 미체결 여부를 반영하지 못한다.
+ * FR-08 실행 직전 재검사 → 제출. 현재 국내주식(매수·매도)만 지원한다(2026-08-10 P2 PoC 범위,
+ * KisGateway.submitDomesticOrder 참고) — 해외주식은 미구현. 알려진 gap: 미체결 조회 API가
+ * 모의에서 미확정이라 pendingOrderCount는 항상 0으로 취급한다(docs/09 §8). 매도의 경우
+ * sellableQuantity는 확정된 매도가능수량조회 API가 없어 보유수량(heldQuantity)으로 대체
+ * 추정한다(docs/09 3장 — 모의 매도가능수량조회 NOT_SUPPORTED).
  */
 export async function submitProposal(proposalId: string, correlationId: string): Promise<SubmitProposalResult> {
   const proposal = getProposalById(proposalId);
   if (!proposal) return { outcome: "NOT_FOUND" };
 
-  if (proposal.internalMarket !== "KR_EQUITY" || proposal.side !== "BUY") {
-    throw new Error("submitProposal은 현재 국내주식 매수만 지원한다(2026-08-10 P2 PoC 범위)");
+  if (proposal.internalMarket !== "KR_EQUITY") {
+    throw new Error("submitProposal은 현재 국내주식만 지원한다(2026-08-10 P2 PoC 범위)");
   }
 
   const [{ snapshot: portfolioSnapshot, domesticPositions }, quote, dailyBars, cashBalance] = await Promise.all([
@@ -138,7 +140,7 @@ export async function submitProposal(proposalId: string, correlationId: string):
   }
 
   try {
-    const result = await KisGateway.submitDomesticBuyOrder(proposal.symbol, proposal.quantity, quote.price);
+    const result = await KisGateway.submitDomesticOrder(proposal.side, proposal.symbol, proposal.quantity, quote.price);
     const execution: OrderExecution = {
       executionId,
       preflightSnapshotId,

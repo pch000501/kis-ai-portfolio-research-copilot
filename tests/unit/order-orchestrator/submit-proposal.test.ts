@@ -12,7 +12,7 @@ vi.mock("@/services/kis-gateway", async () => {
       getFxRates: vi.fn(),
       getDomesticPrice: vi.fn(),
       getDomesticDailyBars: vi.fn(),
-      submitDomesticBuyOrder: vi.fn(),
+      submitDomesticOrder: vi.fn(),
     },
   };
 });
@@ -131,7 +131,7 @@ describe("submitProposal", () => {
   it("재검사·제출이 전부 성공하면 SUBMITTED가 되고 brokerOrderId를 기록한다", async () => {
     seedMaxDrawdownHistory();
     appendProposal(approvedProposal());
-    vi.mocked(KisGateway.submitDomesticBuyOrder).mockResolvedValue({
+    vi.mocked(KisGateway.submitDomesticOrder).mockResolvedValue({
       brokerOrderId: "0000021894",
       submittedPriceKrw: 230_500,
       submittedAt: T,
@@ -155,7 +155,7 @@ describe("submitProposal", () => {
   it("KIS가 명확히 거부하면(rt_cd 포함 KisApiError) FAILED로 기록한다", async () => {
     seedMaxDrawdownHistory();
     appendProposal(approvedProposal());
-    vi.mocked(KisGateway.submitDomesticBuyOrder).mockRejectedValue(
+    vi.mocked(KisGateway.submitDomesticOrder).mockRejectedValue(
       new KisApiError("모의투자 주문처리가 안되었습니다(호가단위 오류)", "VTTC0802U", "1"),
     );
 
@@ -168,13 +168,13 @@ describe("submitProposal", () => {
   it("모호한 실패(네트워크 예외 등, rtCd 없음)는 UNCERTAIN으로 기록하고 재시도하지 않는다", async () => {
     seedMaxDrawdownHistory();
     appendProposal(approvedProposal());
-    vi.mocked(KisGateway.submitDomesticBuyOrder).mockRejectedValue(new Error("fetch failed"));
+    vi.mocked(KisGateway.submitDomesticOrder).mockRejectedValue(new Error("fetch failed"));
 
     const result = await submitProposal("prop-1", "corr-1");
 
     expect(result.outcome).toBe("UNCERTAIN");
     expect(getProposalById("prop-1")?.status).toBe("UNCERTAIN");
-    expect(KisGateway.submitDomesticBuyOrder).toHaveBeenCalledTimes(1);
+    expect(KisGateway.submitDomesticOrder).toHaveBeenCalledTimes(1);
   });
 
   it("예수금이 부족하면 RECHECK_FAILED로 제출을 막는다", async () => {
@@ -192,8 +192,44 @@ describe("submitProposal", () => {
     const result = await submitProposal("prop-1", "corr-1");
 
     expect(result.outcome).toBe("RECHECK_FAILED");
-    expect(KisGateway.submitDomesticBuyOrder).not.toHaveBeenCalled();
+    expect(KisGateway.submitDomesticOrder).not.toHaveBeenCalled();
     expect(getProposalById("prop-1")?.status).toBe("PROPOSED");
+  });
+
+  it("SELL 주문안도 제출을 지원한다(2026-08-10 매도 TR_ID VTTC0801U 실증 반영)", async () => {
+    seedMaxDrawdownHistory();
+    vi.mocked(KisGateway.getDomesticPositions).mockResolvedValue([
+      {
+        accountRefMasked: "****0000",
+        accountProductCode: "01",
+        internalMarket: "KR_EQUITY",
+        symbol: "005930",
+        currency: "KRW",
+        positionQuantity: 6,
+        averagePrice: 230_500,
+        nativeMarketValue: 1_383_000,
+        retrievedAt: T,
+        dataStatus: "OK",
+      },
+    ]);
+    appendProposal(
+      approvedProposal({
+        side: "SELL",
+        quantity: 1,
+        estimatedAmount: 230_500,
+        postOrderWeight: 0.05, // 보유(현재비중 약 13.8%)에서 5%까지 줄이는 매도 — 10%p 가까운 이탈
+      }),
+    );
+    vi.mocked(KisGateway.submitDomesticOrder).mockResolvedValue({
+      brokerOrderId: "0000025892",
+      submittedPriceKrw: 231_000,
+      submittedAt: T,
+    });
+
+    const result = await submitProposal("prop-1", "corr-1");
+
+    expect(result.outcome).toBe("SUBMITTED");
+    expect(KisGateway.submitDomesticOrder).toHaveBeenCalledWith("SELL", "005930", 1, 230_500);
   });
 
   it("존재하지 않는 주문안이면 NOT_FOUND를 반환한다", async () => {

@@ -64,7 +64,7 @@ async function gatherMarketData(proposal: OrderProposal, portfolioState: Portfol
     };
   }
 
-  // US_NASDAQ — 매수만 지원(submitOverseasBuyOrder 참고, 매도 TR_ID 미확정)
+  // US_NASDAQ — 매수·매도 모두 지원(KisGateway.submitOverseasOrder 참고)
   const [quote, dailyBars, cashBalance] = await Promise.all([
     KisGateway.getOverseasPrice(proposal.internalMarket, proposal.symbol),
     KisGateway.getOverseasDailyBars(proposal.internalMarket, proposal.symbol),
@@ -93,9 +93,9 @@ function formatTradingDateKst(now: Date): string {
 }
 
 /**
- * FR-08 실행 직전 재검사 → 제출. 국내주식(매수·매도) + 해외(나스닥/뉴욕/아멕스) 매수만
- * 지원한다(2026-08-10 P2 PoC 범위) — 해외 매도는 TR_ID가 공식 저장소 자체에서 모순돼
- * (KisGateway.submitOverseasBuyOrder 주석 참고) 의도적으로 제외했다. 알려진 gap: 미체결
+ * FR-08 실행 직전 재검사 → 제출. 국내주식(매수·매도) + 해외(나스닥/뉴욕/아멕스, 매수·매도)를
+ * 지원한다(2026-08-10 P2 PoC 범위, KisGateway.submitOverseasOrder 주석 참고). 해외 매도는
+ * 문헌 교차검증만 됐고 실제 실행은 미국 시장 운영시간에 확인 예정이다. 알려진 gap: 미체결
  * 조회 API가 모의에서 미확정이라 pendingOrderCount는 항상 0으로 취급한다(docs/09 §8).
  * 매도의 경우 sellableQuantity는 확정된 매도가능수량조회 API가 없어 보유수량으로 대체
  * 추정한다(docs/09 3장 — 모의 매도가능수량조회 NOT_SUPPORTED).
@@ -107,15 +107,16 @@ export async function submitProposal(proposalId: string, correlationId: string):
   if (proposal.internalMarket !== "KR_EQUITY" && proposal.internalMarket !== "US_NASDAQ") {
     throw new Error(`submitProposal이 지원하지 않는 시장: ${proposal.internalMarket}`);
   }
-  if (proposal.internalMarket === "US_NASDAQ" && proposal.side !== "BUY") {
-    throw new Error("해외주식 매도는 아직 지원하지 않는다(TR_ID 미확정 — KisGateway.submitOverseasBuyOrder 주석 참고)");
-  }
 
   const portfolioState = await fetchPortfolioState();
   const market = await gatherMarketData(proposal, portfolioState);
   const totalMarketValueKRW = portfolioState.snapshot.totalMarketValueKRW;
-  const currentWeight =
-    totalMarketValueKRW > 0 && market.nativeMarketValue != null ? market.nativeMarketValue / totalMarketValueKRW : 0;
+  // market.nativeMarketValue는 원통화(해외면 USD)다 — KRW 환산 없이 그대로 나누면 통화가
+  // 섞여 비중이 실제보다 훨씬 작게(대략 1/환율) 계산된다(2026-08-10 해외 매도 테스트로 발견,
+  // 위 예수금 KRW 환산 버그와 같은 종류). fxRateToKrw로 환산한 뒤 비중을 구한다.
+  const nativeMarketValueKrw =
+    market.nativeMarketValue !== null && market.fxRateToKrw !== null ? market.nativeMarketValue * market.fxRateToKrw : null;
+  const currentWeight = totalMarketValueKRW > 0 && nativeMarketValueKrw !== null ? nativeMarketValueKrw / totalMarketValueKRW : 0;
 
   const evaluatedAt = new Date().toISOString();
   // OrderProposal은 원래 목표비중을 별도로 저장하지 않는다. proposal.postOrderWeight가
@@ -208,7 +209,7 @@ export async function submitProposal(proposalId: string, correlationId: string):
     const result =
       proposal.internalMarket === "KR_EQUITY"
         ? await KisGateway.submitDomesticOrder(proposal.side, proposal.symbol, proposal.quantity, market.price)
-        : await KisGateway.submitOverseasBuyOrder(proposal.internalMarket, proposal.symbol, proposal.quantity, market.price);
+        : await KisGateway.submitOverseasOrder(proposal.side, proposal.internalMarket, proposal.symbol, proposal.quantity, market.price);
     const submittedPrice = "submittedPriceKrw" in result ? `${result.submittedPriceKrw}원` : `${result.submittedPriceUsd.toFixed(2)}USD`;
     const execution: OrderExecution = {
       executionId,

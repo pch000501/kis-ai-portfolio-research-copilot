@@ -15,7 +15,7 @@ vi.mock("@/services/kis-gateway", async () => {
       getOverseasPrice: vi.fn(),
       getOverseasDailyBars: vi.fn(),
       submitDomesticOrder: vi.fn(),
-      submitOverseasBuyOrder: vi.fn(),
+      submitOverseasOrder: vi.fn(),
     },
   };
 });
@@ -283,7 +283,7 @@ describe("submitProposal", () => {
         postOrderWeight: 0.1,
       }),
     );
-    vi.mocked(KisGateway.submitOverseasBuyOrder).mockResolvedValue({
+    vi.mocked(KisGateway.submitOverseasOrder).mockResolvedValue({
       brokerOrderId: null, // 2026-08-10 PoC는 "영업일이 아님"으로 거부돼 아직 ODNO 미확보
       submittedPriceUsd: 313.33,
       submittedAt: T,
@@ -292,13 +292,83 @@ describe("submitProposal", () => {
     const result = await submitProposal("prop-1", "corr-1");
 
     expect(result.outcome).toBe("SUBMITTED");
-    expect(KisGateway.submitOverseasBuyOrder).toHaveBeenCalledWith("US_NASDAQ", "AAPL", 1, 313.33);
+    expect(KisGateway.submitOverseasOrder).toHaveBeenCalledWith("BUY", "US_NASDAQ", "AAPL", 1, 313.33);
     expect(KisGateway.submitDomesticOrder).not.toHaveBeenCalled();
   });
 
-  it("해외주식 매도는 아직 지원하지 않는다(TR_ID 미확정)", async () => {
-    appendProposal(approvedProposal({ internalMarket: "US_NASDAQ", symbol: "AAPL", side: "SELL" }));
-    await expect(submitProposal("prop-1", "corr-1")).rejects.toThrow(/매도는 아직 지원하지 않는다/);
+  it("해외(나스닥) 매도 주문안도 제출을 지원한다(2026-08-10 VTTT1001U 문헌 교차검증 반영)", async () => {
+    seedMaxDrawdownHistory();
+    vi.mocked(KisGateway.getOverseasCashBalance).mockResolvedValue({
+      accountRefMasked: "****0000",
+      accountProductCode: "01",
+      currency: "USD",
+      depositAmount: 5_000,
+      withdrawableAmount: 5_000,
+      retrievedAt: T,
+      dataStatus: "OK",
+    });
+    vi.mocked(KisGateway.getFxRates).mockResolvedValue([
+      {
+        baseCurrency: "USD",
+        quoteCurrency: "KRW",
+        rate: 1420.1,
+        rateType: "frst_bltn_exrt",
+        source: "test",
+        retrievedAt: T,
+        status: "HYPOTHESIS",
+        dataStatus: "OK",
+      },
+    ]);
+    vi.mocked(KisGateway.getOverseasPositions).mockResolvedValue([
+      {
+        accountRefMasked: "****0000",
+        accountProductCode: "01",
+        internalMarket: "US_NASDAQ",
+        symbol: "AAPL",
+        currency: "USD",
+        positionQuantity: 3,
+        averagePrice: 300,
+        nativeMarketValue: 940,
+        retrievedAt: T,
+        dataStatus: "OK",
+      },
+    ]);
+    vi.mocked(KisGateway.getOverseasPrice).mockResolvedValue({
+      internalMarket: "US_NASDAQ",
+      symbol: "AAPL",
+      currency: "USD",
+      price: 313.33,
+      changeAmount: 1,
+      changeRate: 0.2,
+      volume: 1_000_000,
+      retrievedAt: T,
+      dataStatus: "OK",
+      source: "test",
+      sourceTrId: "test",
+    });
+    vi.mocked(KisGateway.getOverseasDailyBars).mockResolvedValue(
+      Array.from({ length: 20 }, () => dailyBar(1_000_000)),
+    );
+    appendProposal(
+      approvedProposal({
+        internalMarket: "US_NASDAQ",
+        symbol: "AAPL",
+        side: "SELL",
+        quantity: 2,
+        estimatedAmount: 890_000, // RULE-MIN-ORDER-AMOUNT(2%) 통과에 필요한 최소 규모
+        postOrderWeight: 0, // 보유(현재비중 약 7.2%)에서 전량 매도 — 5%p 이상 이탈 보장
+      }),
+    );
+    vi.mocked(KisGateway.submitOverseasOrder).mockResolvedValue({
+      brokerOrderId: null, // 문헌 교차검증만 됐고 실제 PoC는 미실행(미국 장중 예정)
+      submittedPriceUsd: 313.33,
+      submittedAt: T,
+    });
+
+    const result = await submitProposal("prop-1", "corr-1");
+
+    expect(result.outcome).toBe("SUBMITTED");
+    expect(KisGateway.submitOverseasOrder).toHaveBeenCalledWith("SELL", "US_NASDAQ", "AAPL", 2, 313.33);
   });
 
   it("존재하지 않는 주문안이면 NOT_FOUND를 반환한다", async () => {

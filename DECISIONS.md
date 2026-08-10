@@ -335,3 +335,25 @@
 **영향**: `KisGateway.submitDomesticOrder`가 매수·매도 통합(side 파라미터), `submitOverseasBuyOrder` 신설. `submitProposal()`이 시장(KR_EQUITY/US_NASDAQ)별로 시세·잔고·일봉 조회를 분기하도록 재구성(`gatherMarketData`). `docs/07` 8장, `docs/09` 3~4장 갱신.
 
 **재검토 조건**: 해외 매도 TR_ID가 실증되거나(공식 문의·PoC로 어느 쪽이 맞는지 확인), 해외 매수가 실제 미국 장중 재실행으로 체결까지 확인될 경우.
+
+---
+
+## D-016. 해외 매도 TR_ID 확정 및 지원, 비중 계산 통화 버그 수정
+
+| 항목 | 내용 |
+|---|---|
+| 결정일 | 2026-08-10 |
+| 상태 | 확정 |
+| 승인자 | 사용자(프로젝트 오너) |
+
+**문제**: D-015에서 해외 매도를 보류했던 이유(TR_ID 자체 모순)를 추가 조사로 해소할 수 있는지 확인이 필요했다. 사용자가 "해외 매도까지 진행"을 요청했다.
+
+**결정**: 해외 매도 TR_ID로 `VTTT1001U`를 채택하고 `KisGateway.submitDomesticOrder`와 대칭인 `submitOverseasOrder(side, ...)`로 통합한다. 실제 실행 PoC는 사용자가 미국 시장 운영시간(한국시간 밤)에 직접 진행하기로 했다 — 이 결정 시점에는 코드·문헌 검증까지만 완료.
+
+**근거**: `VTTT1001U`는 독립된 세 출처에서 일치했다 — ① `examples_llm/overseas_stock/order/order.py`의 `ord_dvsn` 파라미터 docstring, ② `legacy/Sample01/kis_ovrseastk.py`의 인라인 주석, ③ KIS 공식 모의계좌 Postman 컬렉션(`legacy/postman/모의계좌_POSTMAN_샘플코드_v1.6.json`)의 명시적 tr_id 설명("VTTT1001U : 미국 매도 주문"). 코드의 기계적 치환(`"V"+tr_id[1:]` → `VTTT1006U`)이 이 한 경우에만 실제 값과 다르다는 게 세 출처 모두에서 일관되게 확인됐다.
+
+이 작업 중 `currentWeight` 계산 버그를 추가로 발견했다: 해외 포지션의 원통화(USD) 평가금액을 KRW 환산 없이 총평가금액(KRW)으로 나눠 비중이 실제보다 훨씬 작게 계산되고 있었다 — 해외 매도 재검사가 항상 `RULE_REEVALUATION_HOLD`로 막히는 원인이었다(단위 테스트로 발견). D-015의 예수금 통화 버그와 같은 근본 원인(원통화 값을 KRW 필드에 그대로 사용)이라, 같은 방식(`fxRateToKrw` 환산)으로 수정했다.
+
+**영향**: `KisGateway.submitOverseasBuyOrder` → `submitOverseasOrder(side, ...)`로 이름 변경(매수·매도 통합). `submitProposal()`의 `currentWeight` 계산에 KRW 환산 단계 추가. `docs/07` 8장, `docs/09` 4장 갱신. `scripts/poc/kis_poc_p2_overseas_sell_order.py` 신설(실행은 미국 장중 예정).
+
+**재검토 조건**: 미국 장중 실제 매도 PoC 실행 결과 TR_ID가 예상과 다르게 동작할 경우(예: 형식 오류로 거부되면 `VTTT1006U`로 즉시 재시도하고 이 결정을 수정).

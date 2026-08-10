@@ -21,6 +21,7 @@ export const ALLOWED_VIRTUAL_TR_IDS = new Set([
   "VTTC0802U", // 국내 주식주문(현금) 매수 — 2026-08-10 장중 PoC로 실제 체결 확인(docs/09 3장)
   "VTTC0801U", // 국내 주식주문(현금) 매도 — 2026-08-10 장중 PoC로 실제 접수 확인(docs/09 3장)
   "VTTT1002U", // 해외(나스닥/뉴욕/아멕스) 매수 — 2026-08-10 PoC로 형식 실증(체결은 미확인, docs/09 4장)
+  "VTTT1001U", // 해외(나스닥/뉴욕/아멕스) 매도 — 2026-08-10 문헌 교차검증, PoC 실행은 미국 장중 예정(docs/09 4장)
 ]);
 
 export class EnvironmentGuardError extends Error {}
